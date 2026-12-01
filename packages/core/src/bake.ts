@@ -27,7 +27,8 @@ export interface Maps {
   normal: Uint8Array;
   /** Red ambient occlusion, green roughness, blue metalness: the packing glTF expects. */
   orm: Uint8Array;
-  /** Red height (128 on the level's own surface), green the vein mask, blue the foot mask (255 at and below the ground line). */
+  /** Red height (128 on the level's own surface), green the vein mask, blue the foot mask (255 at and below the ground line).
+   * The height is written as its square root: with v = red / 127.5 - 1, it is v * |v| * heightRange metres. */
   height: Uint8Array;
   /** The height that red 0 and 255 stand for: minus and plus this many metres. */
   heightRange: number;
@@ -189,7 +190,9 @@ export function finish(S: number, gutter: number, claims: Claims, shares: BakedS
   }
   let covered = 0, range = 1e-4;
   for (let i = 0; i < n; i++) if (owner[i] >= 0) { covered++; range = Math.max(range, Math.abs(lift[i])); }
-  for (let i = 0; i < n; i++) if (owner[i] >= 0) height[i * 4] = Math.round(127.5 + 127.5 * (lift[i] / range));
+  // (the square root of its share of the range, with its sign: most of a level lies within millimetres of its own
+  // surface and a few places far from it, so that a straight scale to the farthest left the cracks one step deep)
+  for (let i = 0; i < n; i++) if (owner[i] >= 0) { const v = Math.sqrt(Math.abs(lift[i]) / range); height[i * 4] = Math.round(127.5 + 127.5 * (lift[i] < 0 ? -v : v)); }
   // Spread each chart's edge outward into the gutter, a texel a pass.
   const maps = [colour, normal, orm, height];
   let have = new Uint8Array(n);

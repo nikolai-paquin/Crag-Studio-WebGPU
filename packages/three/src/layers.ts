@@ -16,6 +16,11 @@ export type N = any;
 export interface Layer { colour?: (rgb: N, builder: N) => N; roughness?: (rough: N, builder: N) => N }
 
 const laid = new WeakMap<THREE.Material, Map<string, Layer>>();
+const bases = new WeakMap<THREE.Material, { colour: () => N; roughness: () => N }>();
+
+/** Gives a material another colour and roughness for its layers to start from than three's own (which reads the
+ * maps where the mesh says): close-up relief reads them a little aside (detail.ts). Set before the first layer. */
+export function base(material: THREE.MeshStandardNodeMaterial, from: { colour: () => N; roughness: () => N }): void { bases.set(material, from); }
 
 /** Lays a layer on a lit material, after those already laid. A `key` is laid once: a second call with it does
  * nothing and returns false. */
@@ -26,8 +31,8 @@ export function lay(material: THREE.MeshStandardNodeMaterial, key: string, layer
     laid.set(material, all);
     // (the colour and roughness three would have used, the maps and the material's own colour and roughness in
     // them, so the wet switch still works, then each layer in turn)
-    material.colorNode = Fn((builder: N) => { const base: N = vec4(materialColor as N); let rgb: N = base.rgb; for (const l of all.values()) if (l.colour) rgb = l.colour(rgb, builder); return vec4(rgb, base.a); })();
-    material.roughnessNode = Fn((builder: N) => { let rough: N = materialRoughness; for (const l of all.values()) if (l.roughness) rough = l.roughness(rough, builder); return rough; })();
+    material.colorNode = Fn((builder: N) => { const base: N = vec4((bases.get(material)?.colour() ?? materialColor) as N); let rgb: N = base.rgb; for (const l of all.values()) if (l.colour) rgb = l.colour(rgb, builder); return vec4(rgb, base.a); })();
+    material.roughnessNode = Fn((builder: N) => { let rough: N = bases.get(material)?.roughness() ?? materialRoughness; for (const l of all.values()) if (l.roughness) rough = l.roughness(rough, builder); return rough; })();
   }
   if (layers.has(key)) return false;
   layers.set(key, layer);

@@ -36,6 +36,6 @@ describe('recipe', () => {
     expect(sizeClass({ ...r, form: { ...r.form, width: 0.4, height: 0.3, depth: 0.5 } })).toBe('stone');
     expect(sizeClass(r)).toBe('boulder');
     expect(sizeClass({ ...r, form: { ...r.form, width: 6 } })).toBe('block');
-    expect(BUDGET.boulder.triangles).toEqual([4000, 1200, 350, 80]);
+    expect(BUDGET.boulder.triangles).toEqual([8000, 1200, 350, 80]);
   });
 });

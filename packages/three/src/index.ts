@@ -1,5 +1,6 @@
 // @crag/three: built rocks as three.js objects, and the stage they are shown on. three.js is a peer dependency.
-export { createKit, createRock, standRock, SHOWS, type Place, type RockObject, type Show } from './rock';
+export { createKit, createRock, standRock, SHOWS, type Place, type RockObject, type RockOptions, type Show } from './rock';
+export { closeUp, texelOf, type CloseUp, type DetailOptions } from './detail';
 export { loadRock, type LoadedLevel, type LoadedPiece, type LoadedRock, type LoadOptions } from './load';
 export { standMany, type Many, type ManyOptions } from './many';
 export { createRenderer, finished, type RendererOptions } from './renderer';

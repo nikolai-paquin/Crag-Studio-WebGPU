@@ -19,8 +19,10 @@ describe('loadRock', () => {
     expect(piece.name).toBe(built.name);
     expect(piece.levels.map((l) => l.triangles)).toEqual(built.levels.map((l) => l.triangles));
     piece.levels.forEach((l, i) => {
-      expect(Array.from(l.geometry.getAttribute('position').array as Float32Array)).toEqual(Array.from(built.levels[i].positions));
-      expect(Array.from(l.geometry.getAttribute('uv').array as Float32Array)).toEqual(Array.from(built.levels[i].uvs));
+      // (the file holds whole numbers: a point comes back within a tenth of a millimetre on this stone, a texture
+      // coordinate within a hundred-thousandth, a normal within a ten-thousandth, a tangent within a hundredth)
+      const near = (name: string, want: Float32Array, by: number) => { const got = l.geometry.getAttribute(name).array as Float32Array; let worst = 0; for (let n = 0; n < want.length; n++) worst = Math.max(worst, Math.abs(got[n] - want[n])); expect(got.length).toBe(want.length); expect(worst, name).toBeLessThan(by); };
+      near('position', built.levels[i].positions, 1e-4); near('uv', built.levels[i].uvs, 1e-5); near('normal', built.levels[i].normals, 1e-4); near('tangent', built.levels[i].tangents, 1e-2);
       expect(Array.from(l.geometry.getIndex()!.array)).toEqual(Array.from(built.levels[i].indices));
       for (const name of ['normal', 'tangent']) expect(l.geometry.getAttribute(name).count).toBe(built.levels[i].positions.length / 3);
       // (a lit material with its three pictures, the occlusion, roughness and metalness all from one)
@@ -30,6 +32,10 @@ describe('loadRock', () => {
     // (the loaded box is its fullest level's; the built one is of the mesh before it was simplified to that level)
     for (let a = 0; a < 3; a++) { expect(piece.bounds.min[a]).toBeCloseTo(built.bounds.min[a], 2); expect(piece.bounds.max[a]).toBeCloseTo(built.bounds.max[a], 2); }
     loaded.dispose();
+    // (a file of plain floats, as written before whole numbers, still loads, to the very points built)
+    const old = await loadRock((await exportGLB(rock, recipe, { floats: true })).glb, { picture });
+    expect(Array.from(old.pieces[0].levels[0].geometry.getAttribute('position').array as Float32Array)).toEqual(Array.from(built.levels[0].positions));
+    old.dispose();
   });
   it('takes the bytes as an ArrayBuffer too, and refuses what is not Crag\'s own GLB', async () => {
     const copy = written.glb.slice().buffer;

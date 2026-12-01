@@ -29,7 +29,7 @@ describe('landform', () => {
   }, 240000);
   it('builds four closed levels within a boulder\'s triangles, the same bytes twice, and a different rock from another seed', () => {
     const a = build(land('stack')), b = build(land('stack')), other = build({ ...land('stack'), seed: 8 });
-    a.pieces[0].levels.forEach((l, i) => { expect(closed(l).ok, `level ${i}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([4000, 1200, 350, 80][i]); });
+    a.pieces[0].levels.forEach((l, i) => { expect(closed(l).ok, `level ${i}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([8000, 1200, 350, 80][i]); });
     expect(fingerprint(a)).toBe(fingerprint(b));
     expect(fingerprint(other)).not.toBe(fingerprint(a));
   }, 120000);

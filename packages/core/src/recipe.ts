@@ -294,12 +294,13 @@ export const sizeClass = (r: Recipe): SizeClass => { if (r.kind === 'cliff' || r
   if (r.kind === 'dripstone') { const m = Math.max(r.form.height * 1.3, 1.3 * r.form.width); return m < 1 ? 'stone' : m < 4 ? 'boulder' : 'block'; } const m = Math.max(r.form.width, r.form.height, r.form.depth); return m < 1 ? 'stone' : m < 4 ? 'boulder' : 'block'; };
 
 /** The owner's budgets (PLAN.md, section 5): triangles at each of the four levels, and the side of level 0's maps in
- * pixels. */
+ * pixels. Level 0 was doubled by the owner on 2026-12-01 (rounder outlines and real edges close up); the lower
+ * levels are as they were. */
 export const BUDGET: Record<SizeClass, { triangles: readonly [number, number, number, number]; map: number }> = {
-  stone: { triangles: [1200, 400, 120, 40], map: 512 },
-  boulder: { triangles: [4000, 1200, 350, 80], map: 1024 },
-  block: { triangles: [8000, 2500, 700, 150], map: 2048 },
-  cliff: { triangles: [12000, 4000, 1200, 250], map: 2048 },
+  stone: { triangles: [2400, 400, 120, 40], map: 512 },
+  boulder: { triangles: [8000, 1200, 350, 80], map: 1024 },
+  block: { triangles: [16000, 2500, 700, 150], map: 2048 },
+  cliff: { triangles: [24000, 4000, 1200, 250], map: 2048 },
 };
 
 /** The side of a level's maps, pixels: half the level above's, and never over 128 at the lowest level (which is

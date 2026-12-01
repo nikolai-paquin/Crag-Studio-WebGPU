@@ -18,7 +18,7 @@ describe('dripstone', () => {
   it('builds each closed at every level within a boulder\'s triangles, and the same bytes twice', () => {
     built.forEach((rock, i) => {
       expect(rock.pieces[0].name).toBe(`cave-dripstone-${kit[i].name}`);
-      rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([4000, 1200, 350, 80][n]); });
+      rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([8000, 1200, 350, 80][n]); });
     });
     expect(fingerprint(build(drip, { piece: 'stalactite' }))).toBe(fingerprint(built[1]));
   }, 120000);
@@ -56,7 +56,7 @@ describe('dripstone in groups', () => {
     // (the owner's word of 2026-11-28: a cluster or a fringe has a block's triangles, 150 at its coarsest level)
     expect(sizeClass(r)).toBe('block');
     expect(sizeClass(normalise({ ...many, form: { ...many.form, group: 1 } }))).toBe('boulder');
-    built.forEach((rock, i) => rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([8000, 2500, 700, 150][n]); }));
+    built.forEach((rock, i) => rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([16000, 2500, 700, 150][n]); }));
     expect(validate({ ...many, form: { ...many.form, group: 9 } })[0]).toMatch(/form.group/);
   }, 120000);
   it('stands a cluster on the floor wider than one stalagmite, and hangs a fringe from the roof along a line', () => {

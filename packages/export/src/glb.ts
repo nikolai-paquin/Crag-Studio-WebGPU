@@ -7,7 +7,12 @@
 // coordinates, and one material with four pictures embedded as JPEG (or PNG on request):
 //   base colour (sRGB); normal (tangent space, +Y up); occlusion, roughness and metalness packed in red, green and
 //   blue as glTF expects; and, named in the material's extras, the height picture (red height about the level's
-//   surface, green the vein mask, blue the foot mask) with the height's range in metres.
+//   surface, as its signed square root, green the vein mask, blue the foot mask) with the height's range in metres.
+// Each vertex is written as whole numbers (KHR_mesh_quantization; Khronos Group, 2020), half the bytes of floats:
+// positions as 16-bit steps across the level's own box (the level's node carries the one scale and the shift that
+// turn them back to metres: one scale for all three axes, so normals need no correcting), normals as 16-bit,
+// tangents as 8-bit, texture coordinates as 16-bit steps across the picture. On a 16 m cliff piece a step is a
+// quarter of a millimetre. `floats: true` writes plain 32-bit floats as before.
 // A clear rock (ice, `surface.clear` above 0) has three more of the standard extensions on each material, and only
 // then: KHR_materials_transmission (how much light goes through), KHR_materials_ior (1.31, ice's) and
 // KHR_materials_volume (one thickness for the piece, half its least breadth, and the blue light turns going through).
@@ -27,6 +32,8 @@ export interface ExportOptions {
    * a step at a time down to 44, until it fits (or the lowest is reached). A recipe held to the budgets never needs
    * it; a shape put in another rock by dress() may, since the rock's surface was not made for that shape's size. */
   most?: number;
+  /** Plain 32-bit floats for every vertex, in place of whole numbers (for a reader without KHR_mesh_quantization). */
+  floats?: boolean;
 }
 export interface ExportResult { glb: Uint8Array; levels: { level: number; triangles: number; map: number }[]; pictures: number;
   /** The JPEG quality the pictures were written at (lower than asked for if `most` made it so). */
@@ -74,6 +81,21 @@ async function write(rock: Rock, recipe: Recipe | null, options: ExportOptions):
     accessors.push(acc);
     return accessors.length - 1;
   };
+  // (whole numbers: `width` numbers a vertex, each `size` bytes, rows padded to four bytes as glTF asks; the numbers
+  // are rounded to the nearest step, and the same on every machine)
+  const whole = (a: Float32Array, type: string, width: number, size: 1 | 2, signed: boolean, scale = 1, shift?: number[]) => {
+    const count = a.length / width, row = (width * size + 3) & ~3, bytes = new Uint8Array(count * row), dv = new DataView(bytes.buffer), top = size === 2 ? (signed ? 32767 : 65535) : 127;
+    const min = new Array<number>(width).fill(Infinity), max = new Array<number>(width).fill(-Infinity);
+    for (let i = 0; i < count; i++) for (let k = 0; k < width; k++) {
+      const v = Math.max(signed ? -top : 0, Math.min(top, Math.round(((a[i * width + k] - (shift ? shift[k] : 0)) / scale) * top)));
+      if (size === 2) { if (signed) dv.setInt16(i * row + k * 2, v, true); else dv.setUint16(i * row + k * 2, v, true); } else dv.setInt8(i * row + k, v);
+      min[k] = Math.min(min[k], v); max[k] = Math.max(max[k], v);
+    }
+    const at = view(bytes, 34962);
+    (views[at] as { byteStride?: number }).byteStride = row;
+    accessors.push({ bufferView: at, componentType: size === 2 ? (signed ? 5122 : 5123) : 5120, normalized: true, count, type, ...(shift ? { min, max } : {}) });
+    return accessors.length - 1;
+  };
   const images: Record<string, unknown>[] = [], textures: Record<string, unknown>[] = [], materials: Record<string, unknown>[] = [];
   const meshes: Record<string, unknown>[] = [], nodes: Record<string, unknown>[] = [];
   const png = options.pictures === 'png', quality = options.quality ?? 84;
@@ -89,7 +111,7 @@ async function write(rock: Rock, recipe: Recipe | null, options: ExportOptions):
     materials.push({
       name, pbrMetallicRoughness: { baseColorTexture: { index: colour }, metallicRoughnessTexture: { index: orm }, roughnessFactor: 1, metallicFactor: 1 },
       normalTexture: { index: normal }, occlusionTexture: { index: orm },
-      extras: { crag: { height: { index: height, channels: 'R height, G vein mask, B foot mask' }, heightRange: m.heightRange } },
+      extras: { crag: { height: { index: height, channels: 'R height (v = R/127.5 - 1; metres = v*|v|*heightRange), G vein mask, B foot mask' }, heightRange: m.heightRange } },
       ...(glass ? { extensions: glass } : {}),
     });
     return materials.length - 1;
@@ -99,9 +121,22 @@ async function write(rock: Rock, recipe: Recipe | null, options: ExportOptions):
     const count = l.positions.length / 3, index = count < 65536 ? Uint16Array.from(l.indices) : l.indices;
     accessors.push({ bufferView: view(bytesOf(index), 34963), componentType: count < 65536 ? 5123 : 5125, count: index.length, type: 'SCALAR' });
     const indices = accessors.length - 1;
-    meshes.push({ name, primitives: [{ attributes: { POSITION: accessor(l.positions, 'VEC3', 3, true), NORMAL: accessor(l.normals, 'VEC3', 3), TANGENT: accessor(l.tangents, 'VEC4', 4), TEXCOORD_0: accessor(l.uvs, 'VEC2', 2) }, indices, material: await material(name, l.maps, glass) }] });
-    return meshes.length - 1;
+    // (whole numbers unless floats were asked for, or the texture coordinates leave the picture, which no built rock's do)
+    let inside = !options.floats;
+    for (let i = 0; inside && i < l.uvs.length; i++) inside = l.uvs[i] >= 0 && l.uvs[i] <= 1;
+    let attributes: Record<string, number>, placed: { translation: number[]; scale: number[] } | undefined;
+    if (inside) {
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < l.positions.length; i++) { lo[i % 3] = Math.min(lo[i % 3], l.positions[i]); hi[i % 3] = Math.max(hi[i % 3], l.positions[i]); }
+      // (the middle and the half-breadth as 32-bit floats, so that what is written in the file is what was divided by)
+      const mid = lo.map((v, k) => Math.fround((v + hi[k]) / 2)), half = Math.fround(Math.max(1e-6, ...mid.map((m, k) => Math.max(hi[k] - m, m - lo[k]))));
+      attributes = { POSITION: whole(l.positions, 'VEC3', 3, 2, true, half, mid), NORMAL: whole(l.normals, 'VEC3', 3, 2, true), TANGENT: whole(l.tangents, 'VEC4', 4, 1, true), TEXCOORD_0: whole(l.uvs, 'VEC2', 2, 2, false) };
+      placed = { translation: mid, scale: [half, half, half] }; packed = true;
+    } else attributes = { POSITION: accessor(l.positions, 'VEC3', 3, true), NORMAL: accessor(l.normals, 'VEC3', 3), TANGENT: accessor(l.tangents, 'VEC4', 4), TEXCOORD_0: accessor(l.uvs, 'VEC2', 2) };
+    meshes.push({ name, primitives: [{ attributes, indices, material: await material(name, l.maps, glass) }] });
+    return { mesh: meshes.length - 1, ...(placed ?? {}) };
   };
+  let packed = false;
   const clear = rock.clear ?? 0;
   const root: Record<string, unknown> = { name: rock.id, children: [] as number[], extras: { generator: 'crag', kind: rock.kind, ...(clear > 0 ? { clear } : {}), ...(recipe ? { recipe } : {}) } };
   nodes.push(root);
@@ -112,7 +147,7 @@ async function write(rock: Rock, recipe: Recipe | null, options: ExportOptions):
     const ids: number[] = [], glass = glassOf(clear, piece.bounds);
     for (const i of want) {
       const name = `${piece.name}_LOD${i}`;
-      nodes.push({ name, mesh: await mesh(name, piece.levels[i], glass) });
+      nodes.push({ name, ...(await mesh(name, piece.levels[i], glass)) });
       ids.push(nodes.length - 1);
       written.push({ level: i, triangles: piece.levels[i].triangles, map: piece.levels[i].maps!.size });
     }
@@ -124,7 +159,8 @@ async function write(rock: Rock, recipe: Recipe | null, options: ExportOptions):
   }
   const json = {
     asset: { version: '2.0', generator: 'crag' },
-    ...(written.length > rock.pieces.length || clear > 0 ? { extensionsUsed: [...(written.length > rock.pieces.length ? ['MSFT_lod'] : []), ...(clear > 0 ? ['KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume'] : [])] } : {}),
+    ...(written.length > rock.pieces.length || clear > 0 || packed ? { extensionsUsed: [...(written.length > rock.pieces.length ? ['MSFT_lod'] : []), ...(clear > 0 ? ['KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume'] : []), ...(packed ? ['KHR_mesh_quantization'] : [])] } : {}),
+    ...(packed ? { extensionsRequired: ['KHR_mesh_quantization'] } : {}),
     scene: 0, scenes: [{ nodes: [0] }], nodes, meshes, materials, textures, images,
     samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
     accessors, bufferViews: views, buffers: [{ byteLength: length + ((4 - (length % 4)) % 4) }],

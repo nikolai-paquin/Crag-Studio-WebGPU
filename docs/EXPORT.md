@@ -17,11 +17,15 @@ glTF 2.0 binary, metres, y up, the ground line at y = 0.
 - A root node named after the rock, the recipe in its `extras`.
 - One node per piece holding level 0. Its lower levels are nodes listed by the `MSFT_lod` extension, with `MSFT_screencoverage` in the node's extras (0.35, 0.14, 0.05, 0.012). A loader that does not know the extension shows level 0.
 - Each level: one mesh with `POSITION`, `NORMAL`, `TANGENT`, `TEXCOORD_0`, and one material with base colour, normal, and occlusion / roughness / metalness in one picture as glTF expects.
-- The height picture is in the file too, named in the material's `extras.crag.height` (a texture index), with `extras.crag.heightRange` in metres. Red is height (128 on the level's surface), green the vein mask, blue the foot mask.
+- The height picture is in the file too, named in the material's `extras.crag.height` (a texture index), with `extras.crag.heightRange` in metres. Red is height (128 on the level's surface), written as its square root so that millimetres near the surface keep their steps: with `v = red / 127.5 - 1`, the height is `v * |v| * heightRange` metres. Green is the vein mask, blue the foot mask.
 - Clear ice (a recipe with `surface.clear` above 0) only: each material also has `KHR_materials_transmission` (the recipe's `clear`), `KHR_materials_ior` (1.31) and `KHR_materials_volume` (one thickness for the piece, half its least breadth, and a blue attenuation colour over 1 m), all listed in `extensionsUsed`, and the root's extras carry `clear`. `loadRock` reads them back as a physical material. A file of any other rock is written exactly as before.
 - Pictures are baseline JPEG (quality 84, the normal picture 90) from the project's own encoder, written from the standard; the same rock always gives the same bytes.
 
-Geometry is plain 32-bit floats, with no compression extension, so every loader reads it. Quantising it (as Foliage's writer does) is left for when a size budget needs it.
+Geometry is written as whole numbers (`KHR_mesh_quantization`, listed in `extensionsRequired`), half the bytes of floats: positions as 16-bit steps across the level's box, with one scale and a shift on the level's node that turn them back to metres (a step is a quarter of a millimetre on a 16 m piece); normals 16-bit; tangents 8-bit; texture coordinates 16-bit. three.js, Babylon, Godot, Unity's glTFast and Blender read this extension. `exportGLB(rock, recipe, { floats: true })` writes plain 32-bit floats for a reader that does not. `loadRock` reads both, so files written before 0.2 still load.
+
+## Detail close to the eye
+
+`createRock(rock)` and `loadRock(glb)` give the two fullest levels of each piece two things that come in only where a pixel is about as small as a texel of the maps: relief (the height picture read along the line of sight, so cracks and joints have depth; the outline does not change) and grain (a tiling picture made by `grain()` in `@crag/core`, laid from three sides, finer than the maps). Both are on unless switched off or turned down: `createRock(rock, { detail: false })`, `loadRock(glb, { detail: { relief: 0.5, grain: 1 } })`. Clear ice has neither. A loaded rock keeps those two levels' height pictures for it, which are otherwise not loaded. A game that draws with its own materials can do the same with `closeUp(material, ...)`.
 
 ## Not checked yet
 

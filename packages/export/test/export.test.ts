@@ -18,7 +18,7 @@ describe('exportGLB', () => {
     expect(levels.map((l) => l.level)).toEqual([0, 1, 2, 3]);
     expect(pictures).toBe(16);
     expect(json.asset.version).toBe('2.0');
-    expect(json.extensionsUsed).toEqual(['MSFT_lod']);
+    expect(json.extensionsUsed).toEqual(['MSFT_lod', 'KHR_mesh_quantization']);
     expect(json.scenes[0].nodes).toEqual([0]);
     expect(json.nodes[0].name).toBe('test-stone');
     expect(json.nodes[0].extras.recipe.id).toBe('test-stone');
@@ -42,17 +42,26 @@ describe('exportGLB', () => {
         expect([bin[view.byteOffset + view.byteLength - 2], bin[view.byteOffset + view.byteLength - 1]]).toEqual([0xff, 0xd9]);
       }
     });
-    // (the positions read back are the ones built)
-    const acc = json.accessors[json.meshes[0].primitives[0].attributes.POSITION], view = json.bufferViews[acc.bufferView];
-    const back = new Float32Array(bin.buffer.slice(bin.byteOffset + view.byteOffset, bin.byteOffset + view.byteOffset + view.byteLength));
-    expect(Buffer.from(back.buffer).equals(Buffer.from(rock.pieces[0].levels[0].positions.buffer))).toBe(true);
+    // (the positions are whole numbers; read back with the node's scale and shift they are the ones built, to within
+    // half a step, and the file says a reader must know whole numbers)
+    expect(json.extensionsRequired).toEqual(['KHR_mesh_quantization']);
+    const node = json.nodes.find((n: { mesh?: number }) => n.mesh === 0), acc = json.accessors[json.meshes[0].primitives[0].attributes.POSITION], view = json.bufferViews[acc.bufferView];
+    expect([acc.componentType, acc.normalized, view.byteStride]).toEqual([5122, true, 8]);
+    const at = new DataView(bin.buffer, bin.byteOffset + view.byteOffset), built = rock.pieces[0].levels[0].positions;
+    let worst = 0;
+    for (let i = 0; i < acc.count; i++) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs((at.getInt16(i * 8 + k * 2, true) / 32767) * node.scale[0] + node.translation[k] - built[i * 3 + k]));
+    expect(worst).toBeLessThanOrEqual((node.scale[0] / 32767) * 0.51);
+    // (and plain floats on request: the very bytes built)
+    const plain = readGLB((await exportGLB(rock, recipe, { floats: true })).glb), pAcc = plain.json.accessors[plain.json.meshes[0].primitives[0].attributes.POSITION], pView = plain.json.bufferViews[pAcc.bufferView];
+    expect(plain.json.extensionsRequired).toBeUndefined();
+    expect(Buffer.from(plain.bin.buffer.slice(plain.bin.byteOffset + pView.byteOffset, plain.bin.byteOffset + pView.byteOffset + pView.byteLength)).equals(Buffer.from(built.buffer, built.byteOffset, built.byteLength))).toBe(true);
     for (const v of json.bufferViews) expect(v.byteOffset % 4).toBe(0);
     expect(json.buffers[0].byteLength).toBe(bin.length);
   });
   it('writes one level alone, and the same bytes every time', async () => {
     const one = await exportGLB(rock, recipe, { levels: [3] });
     expect(readGLB(one.glb).json.meshes.length).toBe(1);
-    expect(readGLB(one.glb).json.extensionsUsed).toBeUndefined();
+    expect(readGLB(one.glb).json.extensionsUsed).toEqual(['KHR_mesh_quantization']);
     expect(one.glb.length).toBeLessThan(60 * 1024);
     expect(Buffer.from((await exportGLB(rock, recipe)).glb).equals(Buffer.from((await exportGLB(rock, recipe)).glb))).toBe(true);
     await expect(exportGLB(build(recipe, { quality: 'preview' }), recipe)).rejects.toThrow(/full build/);

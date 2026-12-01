@@ -6,6 +6,7 @@ import { disposeObject } from './dispose';
 import { glassOf, litMaterial, type Glass } from './ice';
 import type { Foot } from './foot';
 import type { LoadedRock } from './load';
+import { closeUp, texelOf, type DetailOptions } from './detail';
 
 /** What a rock's meshes show: lit as in a game, or one of its maps laid bare, for judging the bake. */
 export const SHOWS = ['lit', 'colour', 'normal', 'data', 'height'] as const;
@@ -45,7 +46,7 @@ const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1
 
 /** A level's mesh and its looks. With `glass` (a clear rock) the lit look lets light through; the preview, coloured at
  * its vertices, stays opaque. */
-function meshOf(level: Level, glass?: Glass): { mesh: THREE.Mesh; looks: Record<Show, THREE.Material> } {
+function meshOf(level: Level, glass?: Glass, detail?: DetailOptions | false): { mesh: THREE.Mesh; looks: Record<Show, THREE.Material> } {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(level.positions, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(level.normals, 3));
@@ -58,6 +59,8 @@ function meshOf(level: Level, glass?: Glass): { mesh: THREE.Mesh; looks: Record<
     const m = level.maps, colour = texture(m.colour, m.size, true), normal = texture(m.normal, m.size, false), orm = texture(m.orm, m.size, false), height = texture(m.height, m.size, false);
     // (occlusion in red, roughness in green, metalness in blue: three reads each from its own channel of the one picture)
     lit = litMaterial({ map: colour, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 }, glass);
+    // (relief and grain for when the eye is close: detail.ts)
+    if (detail !== false) closeUp(lit, { height, heightRange: m.heightRange, colour, normal, orm, size: m.size, texel: texelOf(level.positions, level.uvs, level.indices, m.size) }, detail);
     looks.colour = new THREE.MeshBasicNodeMaterial({ map: colour, toneMapped: false });
     looks.normal = new THREE.MeshBasicNodeMaterial({ map: normal, toneMapped: false });
     looks.data = new THREE.MeshBasicNodeMaterial({ map: orm, toneMapped: false });
@@ -82,14 +85,20 @@ export function wetten(material: THREE.MeshStandardNodeMaterial, dry: number, am
   material.roughness = dry * (1 - 0.7 * w);
 }
 
+/** How a built rock is drawn. */
+export interface RockOptions {
+  /** Detail close to the eye on the two fullest levels, relief and grain (detail.ts): on unless false, or with its strengths given. */
+  detail?: DetailOptions | false;
+}
+
 /** The three.js objects for a built rock. Levels switch by distance until setLevel() names one. */
-export function createRock(rock: Rock): RockObject {
+export function createRock(rock: Rock, options: RockOptions = {}): RockObject {
   const group = new THREE.Group() as RockObject;
   group.name = rock.id;
   const parts: { lod: THREE.LOD; levels: { mesh: THREE.Mesh; looks: Record<Show, THREE.Material> }[]; span: number }[] = [];
   let chosen: number | 'auto' = 'auto';
   for (const piece of rock.pieces) {
-    const glass = glassOf(rock.clear, piece.bounds), lod = new THREE.LOD(), levels = piece.levels.map((l) => meshOf(l, glass));
+    const glass = glassOf(rock.clear, piece.bounds), lod = new THREE.LOD(), levels = piece.levels.map((l, i) => meshOf(l, glass, i < 2 ? options.detail : false));
     const span = Math.hypot(piece.bounds.max[0] - piece.bounds.min[0], piece.bounds.max[1] - piece.bounds.min[1], piece.bounds.max[2] - piece.bounds.min[2]);
     // (each level takes over where it covers about half as much of the screen as the one before)
     levels.forEach((l, i) => lod.addLevel(l.mesh, i === 0 ? 0 : span * 6 * 2.2 ** (i - 1)));
@@ -122,7 +131,7 @@ export function createRock(rock: Rock): RockObject {
 /** Several built pieces of one kit as one object, each moved along x to `xs[i]` (and along z to `zs[i]` and up to
  * `ys[i]`, for a cave's pieces, which join end to end and may climb): a row of walls or a length of passage, for looking at how they join. It answers as one rock does (levels, maps laid bare, wireframe). */
 export function createKit(rocks: readonly Rock[], xs: readonly number[], zs: readonly number[] = [], ys: readonly number[] = []): RockObject {
-  const group = new THREE.Group() as RockObject, parts = rocks.map(createRock);
+  const group = new THREE.Group() as RockObject, parts = rocks.map((r) => createRock(r));
   group.name = `${rocks[0]?.id ?? 'kit'} kit`;
   parts.forEach((p, i) => { p.position.x = xs[i] ?? 0; p.position.z = zs[i] ?? 0; p.position.y = ys[i] ?? 0; group.add(p); });
   Object.defineProperty(group, 'levelCount', { value: Math.max(1, ...parts.map((p) => p.levelCount)) });

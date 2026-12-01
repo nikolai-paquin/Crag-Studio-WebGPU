@@ -33,10 +33,10 @@ const BUDGET = {
   boundsShare: 0.02,
   coverPercent: 1, // the most of a face that may show as bare ground, above the foot, through a kit stood on the test slope (set by the owner on 2026-11-28)
   size: {
-    stone: { triangles: [1200, 400, 120, 40], map: 512, glb: 0.4 * MB, buildMs: 6000 },
-    boulder: { triangles: [4000, 1200, 350, 80], map: 1024, glb: 1.2 * MB, buildMs: 6000 },
-    block: { triangles: [8000, 2500, 700, 150], map: 2048, glb: 3 * MB, buildMs: 25000 },
-    cliff: { triangles: [12000, 4000, 1200, 250], map: 2048, glb: 3.5 * MB, buildMs: 25000 },
+    stone: { triangles: [2400, 400, 120, 40], map: 512, glb: 0.4 * MB, buildMs: 6000 },
+    boulder: { triangles: [8000, 1200, 350, 80], map: 1024, glb: 1.2 * MB, buildMs: 6000 },
+    block: { triangles: [16000, 2500, 700, 150], map: 2048, glb: 3 * MB, buildMs: 25000 },
+    cliff: { triangles: [24000, 4000, 1200, 250], map: 2048, glb: 3.5 * MB, buildMs: 25000 },
   },
   // (reported, with a low floor against a surface that is all lumps. It was 0.5 while pieces were whole blocks; the
   // owner judged those brick-like on 2026-11-26, and faces are now broken across beds and joints, so less lies along them)
