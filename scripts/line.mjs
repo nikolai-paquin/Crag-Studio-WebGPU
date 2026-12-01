@@ -21,7 +21,7 @@ let up = false;
 for (let i = 0; i < 120 && !up; i++) { try { up = (await fetch(`${base}/line.html`)).ok; } catch { await new Promise((r) => setTimeout(r, 250)); } }
 if (!up) { console.error('The bench did not start.'); process.exit(1); }
 const { chromium } = await import('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })).newPage();
 const asked = [];
 page.on('pageerror', (e) => console.log('page error', e.message));

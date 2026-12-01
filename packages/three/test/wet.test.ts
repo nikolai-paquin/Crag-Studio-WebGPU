@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { build, defaults, type Recipe } from '@crag/core';
 import { createKit, createRock } from '../src/index';
 
 // A small rock built once; the objects need no WebGL to be made (its maps are plain data textures).
 const recipe: Recipe = { ...defaults('boulder'), id: 'wet-stone', name: 'Wet stone', form: { width: 0.6, height: 0.4, depth: 0.5, bury: 0.05 } };
 const rock = build(recipe);
-const lits = (o: THREE.Object3D) => { const out: THREE.MeshStandardMaterial[] = []; o.traverse((n) => { if ((n as THREE.Mesh).isMesh) out.push((n as THREE.Mesh).material as THREE.MeshStandardMaterial); }); return out; };
+const lits = (o: THREE.Object3D) => { const out: THREE.MeshStandardNodeMaterial[] = []; o.traverse((n) => { if ((n as THREE.Mesh).isMesh) out.push((n as THREE.Mesh).material as THREE.MeshStandardNodeMaterial); }); return out; };
 
 describe('setWet', () => {
   it('darkens and glosses every level at 1, and gives the dry look back exactly at 0', () => {

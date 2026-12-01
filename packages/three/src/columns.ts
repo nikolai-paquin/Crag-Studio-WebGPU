@@ -7,7 +7,7 @@
 // The columns stand on a honeycomb (the regular limit of the cells in core's columns.ts; why basalt comes in
 // six-sided columns is in L. Goehring, L. Mahadevan and S. W. Morris, "Nonequilibrium scale selection mechanism for
 // columnar jointing", Proceedings of the National Academy of Sciences, 2009).
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 
 export interface ColumnFieldOptions {
   /** How far back from the line the columns stand, metres (default 6). */
@@ -86,7 +86,7 @@ export function createColumnField(points: readonly (readonly [number, number])[]
     const top = Math.max(0.3, Math.round((full * share * broken + (lot(i, j, seed ^ 0x4cf5ad43) - 0.5) * 1.6 * step) / step) * step);
     places.push(x, g - bury, z, top + bury, 1 + vary * (lot(i, j, seed ^ 0x13198a2e) - 0.5) * 2);
   }
-  const n = places.length / 5, geometry = prism(), material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
+  const n = places.length / 5, geometry = prism(), material = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
   const mesh = new THREE.InstancedMesh(geometry, material, n), m = new THREE.Matrix4(), tint = new THREE.Color();
   mesh.name = 'column field';
   for (let k = 0; k < n; k++) {

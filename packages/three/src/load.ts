@@ -5,11 +5,11 @@
 // The file is read here, by hand, not by three's loader: it is the tool's own writing (plain floats, pictures
 // embedded as JPEG or PNG, each piece's lower levels listed by MSFT_lod), and reading only that keeps the adapter
 // small and three's examples out of it. It takes the file's bytes; it fetches nothing itself.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { litMaterial, type Glass } from './ice';
 
 /** One level of detail of a loaded piece. */
-export interface LoadedLevel { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; triangles: number }
+export interface LoadedLevel { geometry: THREE.BufferGeometry; material: THREE.MeshStandardNodeMaterial; triangles: number }
 /** One piece of a loaded rock: its levels, fullest first, and its box in its own space, metres. */
 export interface LoadedPiece { name: string; levels: LoadedLevel[]; bounds: { min: [number, number, number]; max: [number, number, number] };
   /** A shape to collide with, if the file has one: the piece's box, and a convex hull as corners and triangles. */

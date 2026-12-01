@@ -31,6 +31,10 @@ const buildRock = ({ source, part }: (typeof parts)[number]) => new Promise<Rock
 });
 
 async function main() {
+  // Parked on 2026-12-01. Crag's pieces are now node materials, which only three's WebGPU renderer draws, and
+  // Terrain's stage still draws with WebGL: its pieces would not appear. The page comes back when Terrain's own
+  // stage is on WebGPU (docs/TERRAIN-ASK-WEBGPU.md). &anyway runs it as it is, to see what does and does not draw.
+  if (!params.has('anyway')) { say('Parked: Crag now draws with WebGPU and Terrain\u2019s canyon still draws with WebGL, so the pieces cannot be stood on it yet. See docs/TERRAIN-ASK-WEBGPU.md.'); return; }
   const stage = createStage(document.getElementById('stage')!, { lighting: params.get('light') ?? 'noon', view: 'walk', still: shot });
   if (!stage) { say('This browser cannot draw WebGL.'); return; }
   const rocksBuilding = params.get('pieces') === 'none' ? Promise.resolve([] as Rock[]) : Promise.all(parts.map(buildRock));
@@ -79,7 +83,7 @@ async function main() {
   // does for its loose stones. (`shade` is an object inside the land; using it here changes nothing in Terrain.)
   const landShade = params.get('shade') === 'none' ? undefined : (terrain as unknown as { shade?: { install(material: THREE.Material, lit: string): void } }).shade;
   const toLand = { value: new THREE.Matrix4() }, extent = { value: terrain.extent };
-  const dress = (material: THREE.MeshStandardMaterial) => {
+  const dress = (material: THREE.Material & { map: unknown; aoMap: unknown; normalMap: unknown; roughnessMap: unknown; metalnessMap: unknown; metalness: number; roughness: number; color: THREE.Color }) => {
     // (&plain: the pieces in one flat colour, the land's own rock colour, with none of their maps: to tell what the
     // lighting does apart from what the maps do)
     if (params.has('plain')) { material.map = null; material.aoMap = null; material.normalMap = null; material.roughnessMap = null; material.metalnessMap = null; material.metalness = 0; material.roughness = 0.92; material.color.set(String((recipe as { surface?: { rock?: string } }).surface?.rock ?? '#9a6a4c')); }

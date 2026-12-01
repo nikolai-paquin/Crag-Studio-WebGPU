@@ -1,0 +1,1022 @@
+{
+ "anorthosite": {
+  "differ": 0.0007256944444444444,
+  "errors": []
+ },
+ "amphibolite": {
+  "differ": 0.0012065972222222222,
+  "errors": []
+ },
+ "andesite": {
+  "differ": 0.0018038194444444445,
+  "errors": []
+ },
+ "anthracite": {
+  "differ": 0.0014288194444444444,
+  "errors": []
+ },
+ "banded-iron": {
+  "differ": 0.0009583333333333333,
+  "errors": []
+ },
+ "aplite": {
+  "differ": 0.0008559027777777778,
+  "errors": []
+ },
+ "argillite": {
+  "differ": 0.000875,
+  "errors": []
+ },
+ "arkose": {
+  "differ": 0.0012916666666666667,
+  "errors": []
+ },
+ "beach-boulders": {
+  "differ": 0.0005416666666666666,
+  "errors": []
+ },
+ "beachrock": {
+  "differ": 0.0009739583333333333,
+  "errors": []
+ },
+ "basalt-piece": {
+  "differ": 0.0002986111111111111,
+  "errors": []
+ },
+ "basalt-knob": {
+  "differ": 0.0004618055555555556,
+  "errors": []
+ },
+ "blueschist": {
+  "differ": 0.0006267361111111111,
+  "errors": []
+ },
+ "block": {
+  "differ": 0.0009444444444444445,
+  "errors": []
+ },
+ "breccia": {
+  "differ": 0.0008003472222222223,
+  "errors": []
+ },
+ "calcarenite": {
+  "differ": 0.0013107638888888889,
+  "errors": []
+ },
+ "carbonatite": {
+  "differ": 0.0008090277777777778,
+  "errors": []
+ },
+ "chert": {
+  "differ": 0.0011736111111111112,
+  "errors": []
+ },
+ "cataclasite": {
+  "differ": 0.0007413194444444444,
+  "errors": []
+ },
+ "claystone": {
+  "differ": 0.0008732638888888889,
+  "errors": []
+ },
+ "coal": {
+  "differ": 0.0006597222222222222,
+  "errors": []
+ },
+ "clear-ice-block": {
+  "differ": 0.01129513888888889,
+  "errors": []
+ },
+ "cobble": {
+  "differ": 0.0005711805555555556,
+  "errors": []
+ },
+ "coral-rubble": {
+  "differ": 0.0003628472222222222,
+  "errors": []
+ },
+ "conglomerate-boulder": {
+  "differ": 0.0015694444444444445,
+  "errors": []
+ },
+ "coquina": {
+  "differ": 0.0007482638888888889,
+  "errors": []
+ },
+ "dacite": {
+  "differ": 0.0007378472222222222,
+  "errors": []
+ },
+ "desert-pavement-stones": {
+  "differ": 0.00007465277777777777,
+  "errors": []
+ },
+ "diorite": {
+  "differ": 0.0008680555555555555,
+  "errors": []
+ },
+ "diatomite": {
+  "differ": 0.0008524305555555556,
+  "errors": []
+ },
+ "diabase": {
+  "differ": 0.0006145833333333333,
+  "errors": []
+ },
+ "dropstone": {
+  "differ": 0.0005347222222222222,
+  "errors": []
+ },
+ "epidosite": {
+  "differ": 0.0013350694444444445,
+  "errors": []
+ },
+ "dunite": {
+  "differ": 0.000546875,
+  "errors": []
+ },
+ "eclogite": {
+  "differ": 0.001015625,
+  "errors": []
+ },
+ "flint": {
+  "differ": 0.001609375,
+  "errors": []
+ },
+ "flagstones": {
+  "differ": 0.00009375,
+  "errors": []
+ },
+ "felsite": {
+  "differ": 0.0007118055555555556,
+  "errors": []
+ },
+ "erratic": {
+  "differ": 0.0011024305555555555,
+  "errors": []
+ },
+ "gabbro": {
+  "differ": 0.0015520833333333333,
+  "errors": []
+ },
+ "granite-boulder": {
+  "differ": 0.001017361111111111,
+  "errors": []
+ },
+ "gossan": {
+  "differ": 0.0013090277777777779,
+  "errors": []
+ },
+ "geyserite": {
+  "differ": 0.0008402777777777778,
+  "errors": []
+ },
+ "granodiorite": {
+  "differ": 0.0009982638888888888,
+  "errors": []
+ },
+ "granulite": {
+  "differ": 0.0009548611111111111,
+  "errors": []
+ },
+ "gravel-stones": {
+  "differ": 0.00021006944444444445,
+  "errors": []
+ },
+ "great-block": {
+  "differ": 0.0006649305555555555,
+  "errors": []
+ },
+ "greywacke": {
+  "differ": 0.0013524305555555555,
+  "errors": []
+ },
+ "gritstone": {
+  "differ": 0.0011684027777777778,
+  "errors": []
+ },
+ "greenschist": {
+  "differ": 0.0014305555555555556,
+  "errors": []
+ },
+ "gypsum-rock": {
+  "differ": 0.001185763888888889,
+  "errors": []
+ },
+ "hornfels": {
+  "differ": 0.0016302083333333333,
+  "errors": []
+ },
+ "hyaloclastite": {
+  "differ": 0.0009166666666666666,
+  "errors": []
+ },
+ "ignimbrite": {
+  "differ": 0.00037152777777777775,
+  "errors": []
+ },
+ "house-block": {
+  "differ": 0.0009409722222222223,
+  "errors": []
+ },
+ "jadeitite": {
+  "differ": 0.0008368055555555556,
+  "errors": []
+ },
+ "ironstone": {
+  "differ": 0.0007378472222222222,
+  "errors": []
+ },
+ "komatiite": {
+  "differ": 0.0010989583333333333,
+  "errors": []
+ },
+ "kimberlite": {
+  "differ": 0.0010972222222222223,
+  "errors": []
+ },
+ "lapis-lazuli": {
+  "differ": 0.0007864583333333333,
+  "errors": []
+ },
+ "larvikite": {
+  "differ": 0.0007534722222222222,
+  "errors": []
+ },
+ "laterite": {
+  "differ": 0.0008003472222222223,
+  "errors": []
+ },
+ "limestone-block": {
+  "differ": 0.0006440972222222222,
+  "errors": []
+ },
+ "lichen-granite": {
+  "differ": 0.0008142361111111111,
+  "errors": []
+ },
+ "lignite": {
+  "differ": 0.0012100694444444444,
+  "errors": []
+ },
+ "maerl": {
+  "differ": 0.0004253472222222222,
+  "errors": []
+ },
+ "marl": {
+  "differ": 0.0012309027777777778,
+  "errors": []
+ },
+ "manganese-nodules": {
+  "differ": 0.00025,
+  "errors": []
+ },
+ "marble-block": {
+  "differ": 0.00096875,
+  "errors": []
+ },
+ "metaconglomerate": {
+  "differ": 0.0016336805555555555,
+  "errors": []
+ },
+ "midstream-boulders": {
+  "differ": 0.0005069444444444444,
+  "errors": []
+ },
+ "migmatite": {
+  "differ": 0.0010052083333333334,
+  "errors": []
+ },
+ "monzonite": {
+  "differ": 0.0009861111111111112,
+  "errors": []
+ },
+ "mylonite": {
+  "differ": 0.00153125,
+  "errors": []
+ },
+ "mudstone": {
+  "differ": 0.0017152777777777778,
+  "errors": []
+ },
+ "mossy-boulder": {
+  "differ": 0.0005173611111111111,
+  "errors": []
+ },
+ "moraine-boulders": {
+  "differ": 0.0009201388888888889,
+  "errors": []
+ },
+ "novaculite": {
+  "differ": 0.0016458333333333333,
+  "errors": []
+ },
+ "oolite": {
+  "differ": 0.0016267361111111111,
+  "errors": []
+ },
+ "oil-shale": {
+  "differ": 0.0010885416666666667,
+  "errors": []
+ },
+ "obsidian-block": {
+  "differ": 0.000057291666666666666,
+  "errors": []
+ },
+ "pegmatite": {
+  "differ": 0.0015364583333333333,
+  "errors": []
+ },
+ "phonolite": {
+  "differ": 0.0005572916666666667,
+  "errors": []
+ },
+ "pebble": {
+  "differ": 0.0005954861111111111,
+  "errors": []
+ },
+ "peridotite": {
+  "differ": 0.0006076388888888889,
+  "errors": []
+ },
+ "phosphorite": {
+  "differ": 0.0013333333333333333,
+  "errors": []
+ },
+ "porphyry": {
+  "differ": 0.00036458333333333335,
+  "errors": []
+ },
+ "phyllite": {
+  "differ": 0.00038194444444444446,
+  "errors": []
+ },
+ "pillow-basalt": {
+  "differ": 0.0013767361111111111,
+  "errors": []
+ },
+ "pumice": {
+  "differ": 0.0005572916666666667,
+  "errors": []
+ },
+ "pyroxenite": {
+  "differ": 0.00134375,
+  "errors": []
+ },
+ "pseudotachylite": {
+  "differ": 0.0011215277777777777,
+  "errors": []
+ },
+ "quartz-vein-boulder": {
+  "differ": 0.0008836805555555555,
+  "errors": []
+ },
+ "reef-limestone": {
+  "differ": 0.0006388888888888889,
+  "errors": []
+ },
+ "rapakivi-granite": {
+  "differ": 0.0010277777777777778,
+  "errors": []
+ },
+ "rhomb-porphyry": {
+  "differ": 0.0011736111111111112,
+  "errors": []
+ },
+ "rhyolite": {
+  "differ": 0.00032638888888888887,
+  "errors": []
+ },
+ "river-boulders": {
+  "differ": 0.001920138888888889,
+  "errors": []
+ },
+ "sand-pebbles": {
+  "differ": 0.00003993055555555556,
+  "errors": []
+ },
+ "river-cobbles": {
+  "differ": 0.0006701388888888888,
+  "errors": []
+ },
+ "rock-salt": {
+  "differ": 0.0005833333333333334,
+  "errors": []
+ },
+ "seabed-boulders": {
+  "differ": 0.000515625,
+  "errors": []
+ },
+ "sandstone-boulder": {
+  "differ": 0.0012638888888888888,
+  "errors": []
+ },
+ "scree-stones": {
+  "differ": 0.0007847222222222222,
+  "errors": []
+ },
+ "seep-carbonate": {
+  "differ": 0.0009322916666666667,
+  "errors": []
+ },
+ "serpentinite": {
+  "differ": 0.0009340277777777778,
+  "errors": []
+ },
+ "shell-fragments": {
+  "differ": 0.00004513888888888889,
+  "errors": []
+ },
+ "shore-boulders": {
+  "differ": 0.0010052083333333334,
+  "errors": []
+ },
+ "shingle": {
+  "differ": 0.00020833333333333335,
+  "errors": []
+ },
+ "siltstone": {
+  "differ": 0.0016666666666666668,
+  "errors": []
+ },
+ "slate-shards": {
+  "differ": 0.00034895833333333334,
+  "errors": []
+ },
+ "skarn": {
+  "differ": 0.0012239583333333334,
+  "errors": []
+ },
+ "slate-slab": {
+  "differ": 0.0004045138888888889,
+  "errors": []
+ },
+ "soapstone": {
+  "differ": 0.000546875,
+  "errors": []
+ },
+ "syenite": {
+  "differ": 0.0006527777777777777,
+  "errors": []
+ },
+ "tachylyte": {
+  "differ": 0.0009149305555555555,
+  "errors": []
+ },
+ "suevite": {
+  "differ": 0.0006493055555555555,
+  "errors": []
+ },
+ "taconite": {
+  "differ": 0.001373263888888889,
+  "errors": []
+ },
+ "tide-rock": {
+  "differ": 0.0008541666666666667,
+  "errors": []
+ },
+ "tillite": {
+  "differ": 0.0012465277777777778,
+  "errors": []
+ },
+ "trachyte": {
+  "differ": 0.0010347222222222222,
+  "errors": []
+ },
+ "tufa": {
+  "differ": 0.000828125,
+  "errors": []
+ },
+ "turbidite": {
+  "differ": 0.0009409722222222223,
+  "errors": []
+ },
+ "vent-sulphide": {
+  "differ": 0.00021527777777777778,
+  "errors": []
+ },
+ "unakite": {
+  "differ": 0.0012170138888888888,
+  "errors": []
+ },
+ "vitrophyre": {
+  "differ": 0.0011909722222222222,
+  "errors": []
+ },
+ "lava-tube": {
+  "differ": 0.0005190972222222222,
+  "errors": []
+ },
+ "great-cavern": {
+  "differ": 0.0006666666666666666,
+  "errors": []
+ },
+ "limestone-cave": {
+  "differ": 0.0005034722222222222,
+  "errors": []
+ },
+ "sea-cave": {
+  "differ": 0.0005572916666666667,
+  "errors": []
+ },
+ "basalt-kit": {
+  "differ": 0.0013472222222222223,
+  "errors": []
+ },
+ "canyon-kit-tall": {
+  "differ": 0.0017013888888888888,
+  "errors": []
+ },
+ "canyon-kit": {
+  "differ": 0.0017013888888888888,
+  "errors": []
+ },
+ "canyon-wall": {
+  "differ": 0.0007864583333333333,
+  "errors": []
+ },
+ "granite-kit": {
+  "differ": 0.001282986111111111,
+  "errors": []
+ },
+ "cave-dripstone": {
+  "differ": 0.0025277777777777777,
+  "errors": []
+ },
+ "limestone-kit": {
+  "differ": 0.0009565972222222222,
+  "errors": []
+ },
+ "reef-wall-kit": {
+  "differ": 0.0009722222222222222,
+  "errors": []
+ },
+ "dripstone-cluster": {
+  "differ": 0.0014600694444444444,
+  "errors": []
+ },
+ "slate-kit": {
+  "differ": 0.0010052083333333334,
+  "errors": []
+ },
+ "aa-lava": {
+  "differ": 0.000036458333333333336,
+  "errors": []
+ },
+ "badlands-hoodoos": {
+  "differ": 0.00553125,
+  "errors": []
+ },
+ "basalt-column": {
+  "differ": 0.006795138888888889,
+  "errors": []
+ },
+ "balanced-rock": {
+  "differ": 0.0035590277777777777,
+  "errors": []
+ },
+ "basalt-column-lengths": {
+  "differ": 0.00059375,
+  "errors": []
+ },
+ "badlands-ridge": {
+  "differ": 0.00011631944444444445,
+  "errors": []
+ },
+ "basalt-column-group": {
+  "differ": 0.005201388888888889,
+  "errors": []
+ },
+ "beachrock-slabs": {
+  "differ": 0.0001371527777777778,
+  "errors": []
+ },
+ "black-smoker": {
+  "differ": 0.0009131944444444444,
+  "errors": []
+ },
+ "bench-face": {
+  "differ": 0.0004409722222222222,
+  "errors": []
+ },
+ "blowhole-rock": {
+  "differ": 0.0005138888888888889,
+  "errors": []
+ },
+ "bored-shore-rock": {
+  "differ": 0.00009375,
+  "errors": []
+ },
+ "blue-hole": {
+  "differ": 0.00010069444444444445,
+  "errors": []
+ },
+ "boulder-jam": {
+  "differ": 0.00024305555555555555,
+  "errors": []
+ },
+ "boulder-cluster": {
+  "differ": 0.0004392361111111111,
+  "errors": []
+ },
+ "breakwater-armour": {
+  "differ": 0.0001267361111111111,
+  "errors": []
+ },
+ "cairn": {
+  "differ": 0.00009548611111111112,
+  "errors": []
+ },
+ "buttress": {
+  "differ": 0.0011059027777777777,
+  "errors": []
+ },
+ "cave-curtain": {
+  "differ": 0.00006597222222222222,
+  "errors": []
+ },
+ "carbonate-towers": {
+  "differ": 0.000984375,
+  "errors": []
+ },
+ "chalk-cliff": {
+  "differ": 0.0008315972222222222,
+  "errors": []
+ },
+ "chimney-face": {
+  "differ": 0.0005972222222222222,
+  "errors": []
+ },
+ "coral-bommie": {
+  "differ": 0.0013506944444444445,
+  "errors": []
+ },
+ "crystal-cluster": {
+  "differ": 0.0016163194444444445,
+  "errors": []
+ },
+ "couloir-headwall": {
+  "differ": 0.0014184027777777778,
+  "errors": []
+ },
+ "drowned-columns": {
+  "differ": 0.001154513888888889,
+  "errors": []
+ },
+ "dolomite-ledges": {
+  "differ": 0.0005607638888888889,
+  "errors": []
+ },
+ "cut-bank": {
+  "differ": 0.0003420138888888889,
+  "errors": []
+ },
+ "flowstone": {
+  "differ": 0.0005677083333333334,
+  "errors": []
+ },
+ "geode": {
+  "differ": 0.0015746527777777777,
+  "errors": []
+ },
+ "dry-waterfall": {
+  "differ": 0.0005538194444444445,
+  "errors": []
+ },
+ "fluted-bedrock": {
+  "differ": 0.00013541666666666666,
+  "errors": []
+ },
+ "glacier-serac": {
+  "differ": 0.003173611111111111,
+  "errors": []
+ },
+ "gneiss-crag": {
+  "differ": 0.000765625,
+  "errors": []
+ },
+ "granite-spire": {
+  "differ": 0.0022430555555555554,
+  "errors": []
+ },
+ "gorge-wall": {
+  "differ": 0.0005729166666666667,
+  "errors": []
+ },
+ "gravel-bar": {
+  "differ": 0.00009027777777777777,
+  "errors": []
+ },
+ "hogback-fin": {
+  "differ": 0.00014236111111111112,
+  "errors": []
+ },
+ "ice-polished-slab": {
+  "differ": 0.00007986111111111112,
+  "errors": []
+ },
+ "inward-corner": {
+  "differ": 0.0009809027777777778,
+  "errors": []
+ },
+ "ice-wall": {
+  "differ": 0.0005555555555555556,
+  "errors": []
+ },
+ "lava-sea-cliff": {
+  "differ": 0.0004427083333333333,
+  "errors": []
+ },
+ "lava-tube-length": {
+  "differ": 0.001064236111111111,
+  "errors": []
+ },
+ "ledge-outcrop": {
+  "differ": 0.00021354166666666668,
+  "errors": []
+ },
+ "lava-tube-skylight": {
+  "differ": 0.0005677083333333334,
+  "errors": []
+ },
+ "limestone-pavement": {
+  "differ": 0.00016145833333333333,
+  "errors": []
+ },
+ "manganese-crust-slab": {
+  "differ": 0.00009722222222222222,
+  "errors": []
+ },
+ "natural-arch": {
+  "differ": 0.0015538194444444445,
+  "errors": []
+ },
+ "ore-vein-wall": {
+  "differ": 0.0003767361111111111,
+  "errors": []
+ },
+ "packed-snow": {
+  "differ": 0.00010069444444444445,
+  "errors": []
+ },
+ "overhang-wall": {
+  "differ": 0.0005295138888888889,
+  "errors": []
+ },
+ "pahoehoe-lava": {
+  "differ": 0.00005902777777777778,
+  "errors": []
+ },
+ "pillow-lava-mound": {
+  "differ": 0.00009895833333333333,
+  "errors": []
+ },
+ "pillow-lava-wall": {
+  "differ": 0.0001875,
+  "errors": []
+ },
+ "pinnacles": {
+  "differ": 0.0015138888888888888,
+  "errors": []
+ },
+ "potholed-bedrock": {
+  "differ": 0.00010243055555555556,
+  "errors": []
+ },
+ "quarry-face": {
+  "differ": 0.0004600694444444444,
+  "errors": []
+ },
+ "quartzite-crag": {
+  "differ": 0.0010190972222222222,
+  "errors": []
+ },
+ "reef-flat": {
+  "differ": 0.00008333333333333333,
+  "errors": []
+ },
+ "reef-rock": {
+  "differ": 0.00009027777777777777,
+  "errors": []
+ },
+ "reef-wall": {
+  "differ": 0.0009670138888888889,
+  "errors": []
+ },
+ "ridge-arete": {
+  "differ": 0.00013194444444444443,
+  "errors": []
+ },
+ "rock-pillar": {
+  "differ": 0.007732638888888889,
+  "errors": []
+ },
+ "rock-needle": {
+  "differ": 0.0034097222222222224,
+  "errors": []
+ },
+ "scalloped-channel": {
+  "differ": 0.0003940972222222222,
+  "errors": []
+ },
+ "rock-shelter": {
+  "differ": 0.0006041666666666667,
+  "errors": []
+ },
+ "schist-fin": {
+  "differ": 0.00003125,
+  "errors": []
+ },
+ "rock-pool-platform": {
+  "differ": 0.00011631944444444445,
+  "errors": []
+ },
+ "sea-shells": {
+  "differ": 0.00010590277777777777,
+  "errors": []
+ },
+ "scoria-heap": {
+  "differ": 0.00003298611111111111,
+  "errors": []
+ },
+ "sea-cliff": {
+  "differ": 0.0006927083333333334,
+  "errors": []
+ },
+ "sea-stack": {
+  "differ": 0.004303819444444444,
+  "errors": []
+ },
+ "seamount-pinnacle": {
+  "differ": 0.001828125,
+  "errors": []
+ },
+ "seep-carbonate-pavement": {
+  "differ": 0.00013020833333333333,
+  "errors": []
+ },
+ "skerry": {
+  "differ": 0.00006076388888888889,
+  "errors": []
+ },
+ "shale-bank": {
+  "differ": 0.00015277777777777777,
+  "errors": []
+ },
+ "slate-crag": {
+  "differ": 0.0006493055555555555,
+  "errors": []
+ },
+ "slickrock-dome": {
+  "differ": 0.00009201388888888889,
+  "errors": []
+ },
+ "split-boulder": {
+  "differ": 0.001140625,
+  "errors": []
+ },
+ "snowy-crag": {
+  "differ": 0.0009652777777777778,
+  "errors": []
+ },
+ "standing-stone": {
+  "differ": 0.007505208333333333,
+  "errors": []
+ },
+ "spur-and-groove": {
+  "differ": 0.00028125,
+  "errors": []
+ },
+ "stromatolites": {
+  "differ": 0.00021527777777777778,
+  "errors": []
+ },
+ "submarine-canyon-wall": {
+  "differ": 0.0011215277777777777,
+  "errors": []
+ },
+ "talus-cone": {
+  "differ": 0.00006770833333333333,
+  "errors": []
+ },
+ "swim-through": {
+  "differ": 0.0014878472222222222,
+  "errors": []
+ },
+ "tidal-notch-cliff": {
+  "differ": 0.0006302083333333333,
+  "errors": []
+ },
+ "travertine-terrace": {
+  "differ": 0.0001232638888888889,
+  "errors": []
+ },
+ "tilted-slab": {
+  "differ": 0.00046875,
+  "errors": []
+ },
+ "trench-wall": {
+  "differ": 0.0013107638888888889,
+  "errors": []
+ },
+ "tuff-cones": {
+  "differ": 0.0009045138888888888,
+  "errors": []
+ },
+ "undercut-wall": {
+  "differ": 0.0003559027777777778,
+  "errors": []
+ },
+ "tufa-towers": {
+  "differ": 0.0006840277777777778,
+  "errors": []
+ },
+ "varnished-wall": {
+  "differ": 0.0006232638888888889,
+  "errors": []
+ },
+ "whaleback": {
+  "differ": 0.00011805555555555556,
+  "errors": []
+ },
+ "waterfall-step": {
+  "differ": 0.00021006944444444445,
+  "errors": []
+ },
+ "ashlar-wall-kit": {
+  "differ": 0.0007309027777777778,
+  "errors": []
+ },
+ "wave-cut-platform": {
+  "differ": 0.0001875,
+  "errors": []
+ },
+ "bedrock-plinth": {
+  "differ": 0.0003802083333333333,
+  "errors": []
+ },
+ "bridge-arch": {
+  "differ": 0.0026041666666666665,
+  "errors": []
+ },
+ "cobbled-road": {
+  "differ": 0.00014756944444444445,
+  "errors": []
+ },
+ "castle-ruin": {
+  "differ": 0.0004618055555555556,
+  "errors": []
+ },
+ "drowned-steps": {
+  "differ": 0.00025694444444444446,
+  "errors": []
+ },
+ "dry-stone-wall": {
+  "differ": 0.00042708333333333335,
+  "errors": []
+ },
+ "castle-crag": {
+  "differ": 0.000546875,
+  "errors": []
+ },
+ "flag-paving": {
+  "differ": 0.000109375,
+  "errors": []
+ },
+ "crag-plinth": {
+  "differ": 0.0005659722222222223,
+  "errors": []
+ },
+ "harbour-wall": {
+  "differ": 0.00040625,
+  "errors": []
+ },
+ "stone-steps": {
+  "differ": 0.0002534722222222222,
+  "errors": []
+ },
+ "pier-footing": {
+  "differ": 0.00046875,
+  "errors": []
+ },
+ "rubble-wall": {
+  "differ": 0.000421875,
+  "errors": []
+ },
+ "sunken-ruin": {
+  "differ": 0.0003559027777777778,
+  "errors": []
+ },
+ "granite-tor": {
+  "differ": 0.0009965277777777778,
+  "errors": []
+ },
+ "sandstone-knob": {
+  "differ": 0.0003559027777777778,
+  "errors": []
+ },
+ "lichen-tor": {
+  "differ": 0.00090625,
+  "errors": []
+ }
+}

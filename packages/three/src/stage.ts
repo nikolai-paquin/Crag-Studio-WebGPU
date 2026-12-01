@@ -3,10 +3,12 @@
 // to reflect; RIGS below). The rock turns slowly on its own; dragged sideways it turns, dragged up and down the camera
 // looks from higher or lower; the wheel or a pinch comes closer.
 // Nothing is drawn while the stage is off screen or the tab is hidden. With reduced motion nothing moves by itself.
+// It draws with WebGPU and nothing else: where a browser has none, there is no stage (createStage gives null).
 // Adapted from Foliage's stage, itself from Texture.io's (same author, MIT): the rigs, the floor, the fitting and
-// the lost-context recovery are theirs; the wind, the hover brush and the push are left out, since rock does not move.
-import * as THREE from 'three';
+// are theirs; the wind, the hover brush and the push are left out, since rock does not move.
+import * as THREE from 'three/webgpu';
 import { createCaustics, type Caustics } from './caustics';
+import { createRenderer } from './renderer';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { damp, clamp } from './ease';
 import { motionOff, onMotionChange } from './prefs';
@@ -74,15 +76,12 @@ const IDLE = 1.8; // seconds after letting go before it turns on by itself
 const TURN = 0.18; // radians a second, turning on its own
 const FILL = 0.7; // the rock stands about this share of the stage's height
 
-/** Builds a stage inside `container` (which sets its size). Returns null where WebGL is not available. */
-export function createStage(container: HTMLElement, options: StageOptions = {}): Stage | null {
+/** Builds a stage inside `container` (which sets its size). Gives null where WebGPU is not available; it never throws for that. */
+export async function createStage(container: HTMLElement, options: StageOptions = {}): Promise<Stage | null> {
   const still = !!options.still;
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  } catch {
-    return null;
-  }
+  const made = await createRenderer({ alpha: true });
+  if (!made) return null;
+  const renderer = made;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -103,7 +102,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   key.shadow.radius = 4;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.012;
-  // (the room reflection. A graphics context lost and won back has lost it too, so it can be made again)
+  // (the room reflection)
   const makeEnvironment = () => {
     const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
     scene.environment?.dispose();
@@ -135,8 +134,9 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   floor.position.y = 0.0002;
   scene.add(pool, floor);
 
-  // The specimen hangs in a pivot on the floor, so it turns about its own middle.
-  const pivot = new THREE.Group();
+  // The specimen hangs in a pivot on the floor, so it turns about its own middle. (The pivot is a clipping group:
+  // the ground cut, when asked for, is its plane, and cuts the specimen alone.)
+  const pivot = new THREE.ClippingGroup();
   scene.add(pivot);
   let specimen: THREE.Object3D | null = null;
   let tall = 1, reach = 1, middle = 0.5; // the specimen's height, its widest reach about its own axis, and half its height
@@ -150,7 +150,10 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   // (and a bed of pale sand for the rock to stand on, wide enough that its edge is lost in the haze)
   const bed = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9b08f, roughness: 1 }));
   bed.receiveShadow = true; bed.visible = false; bed.position.y = 0.0005; scene.add(bed);
-  const WATER = new THREE.Color(0x13505e);
+  // (the water's colour is #13505e on the screen. Everything this renderer draws is tone-mapped, the haze and what
+  // lies behind the rock too, so the colour handed to it is the one that comes out as that: found by drawing and
+  // correcting, in linear light)
+  const WATER = new THREE.Color().setRGB(0.02392, 0.09195, 0.11683);
   const sea = (on: boolean, s: number) => {
     if (on && !caustics) { caustics = createCaustics({ size: 512, wave: 1.8 }); scene.add(caustics.light, caustics.light.target); }
     if (caustics) {
@@ -159,7 +162,9 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       if (on) { const k = (5 * s) / 40; caustics.light.scale.setScalar(1); caustics.light.angle = Math.atan(1 / 6); caustics.update(clock / k ** 0.5, 0, 0, 0, k); }
     }
     bed.visible = on; bed.scale.setScalar(14 * s); floor.visible = !on;
-    scene.fog = on ? new THREE.FogExp2(WATER, 0.09 / s) : null;
+    // (0.12: the haze is mixed in before the tone mapping here, where WebGL mixed it in after, at 0.09; this is the
+    // strength that gives the same picture)
+    scene.fog = on ? new THREE.FogExp2(WATER, 0.12 / s) : null;
     scene.background = on ? WATER : null;
   };
   const light = () => {
@@ -252,7 +257,10 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
 
   const frames = new Set<(dt: number, t: number) => void>();
   let raf = 0, last = 0, clock = 0, onScreen = true, lost = false, dirty = true, disposed = false;
-  const draw = () => { renderer.render(scene, camera); };
+  // (this renderer counts what it draws from one animation frame to the next; the stage draws when it has to, so
+  // the count is started afresh for each of its own frames)
+  renderer.info.autoReset = false;
+  const draw = () => { renderer.info.reset(); renderer.render(scene, camera); };
   const tick = (ms: number) => {
     raf = 0;
     if (disposed) return;
@@ -278,10 +286,8 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
   document.addEventListener('visibilitychange', visible);
   const sizer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { dirty = true; schedule(); }) : null;
   sizer?.observe(container);
-  const onLost = (e: Event) => { e.preventDefault(); lost = true; };
-  const onRestored = () => { lost = false; makeEnvironment(); dirty = true; schedule(); };
-  canvas.addEventListener('webglcontextlost', onLost);
-  canvas.addEventListener('webglcontextrestored', onRestored);
+  // (a graphics device that is lost does not come back to this renderer: the stage stops drawing, and its owner may make another)
+  renderer.onDeviceLost = () => { lost = true; };
   const stopMotion = onMotionChange((off) => { if (off) idle = false; });
   fit();
   resize();
@@ -310,7 +316,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
     },
     view: () => ({ turn: turnTo, tilt: tiltTo, zoom: zoomTo }),
     setRange(metres, eye = 1.7) { if (range === metres && eyeAt === eye) return; range = metres; eyeAt = eye; dirty = true; schedule(); },
-    setGroundCut(on) { renderer.clippingPlanes = on ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)] : []; dirty = true; schedule(); },
+    setGroundCut(on) { pivot.clippingPlanes = on ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)] : []; dirty = true; schedule(); },
     setIdleTurn(on) { idle = on && !still && !motionOff(); since = IDLE; schedule(); },
     onFrame(fn) { frames.add(fn); return () => frames.delete(fn); },
     render() { resize(); turn = turnTo; tilt = tiltTo; zoom = zoomTo; place(); if (!lost) draw(); dirty = false; for (const fn of frames) fn(0, clock); },
@@ -334,14 +340,12 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       camera.fov = FOV;
       dirty = true;
     },
-    stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    stats: () => ({ triangles: renderer.info.render.triangles, calls: renderer.info.render.drawCalls }),
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       watcher?.disconnect(); sizer?.disconnect(); stopMotion();
       document.removeEventListener('visibilitychange', visible);
-      canvas.removeEventListener('webglcontextlost', onLost);
-      canvas.removeEventListener('webglcontextrestored', onRestored);
       scene.environment?.dispose();
       poolTex.dispose(); caustics?.dispose();
       renderer.dispose();

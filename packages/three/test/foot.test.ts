@@ -1,41 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { createFoot } from '../src/foot';
+import { fading } from '../src/many';
+import { laidOn, lay } from '../src/layers';
 
 // The blend itself is a shader and is judged in pictures (scripts/slope.mjs, with and without &foot=none). What can
-// be checked here is that it is spliced into a material without undoing what was spliced in before it.
-const fake = () => ({ uniforms: {} as Record<string, unknown>, vertexShader: 'A\n#include <common>\nB\n#include <project_vertex>\nC', fragmentShader: 'A\n#include <common>\nB\n#include <map_fragment>\nC\n#include <roughnessmap_fragment>\nD' });
+// be checked here is that it is laid on a material after what was laid before it, without undoing that.
 const land = { height: new Float32Array(16), size: 4, extent: 30 };
 
 describe('the foot blend', () => {
-  it('adds its own code and uniforms after whatever the material already had', () => {
-    const material = new THREE.MeshStandardMaterial();
-    material.onBeforeCompile = (shader) => { shader.uniforms.before = { value: 1 }; shader.fragmentShader = shader.fragmentShader.replace('A', 'FIRST'); };
-    material.customProgramCacheKey = () => 'first';
+  it('is laid after whatever the material already had, and the fade after it', () => {
+    const material = new THREE.MeshStandardNodeMaterial();
+    expect(lay(material, 'first', { colour: (rgb) => rgb })).toBe(true);
+    const colour = material.colorNode, rough = material.roughnessNode;
+    expect(colour).not.toBeNull(); expect(rough).not.toBeNull();
     const foot = createFoot({ ...land, colour: '#8a6046' });
     foot.install(material);
-    const shader = fake();
-    material.onBeforeCompile(shader as never, null as never);
-    expect(shader.uniforms.before).toBeDefined();
-    expect(shader.fragmentShader.startsWith('FIRST')).toBe(true);
-    for (const name of ['cragFootLand', 'cragFootToLand', 'cragFootSize', 'cragFootColour']) expect(shader.uniforms[name], name).toBeDefined();
-    expect(shader.vertexShader).toContain('vCragFootAt = ');
-    expect(shader.fragmentShader).toContain('diffuseColor.rgb = mix(diffuseColor.rgb, cragFootColour, cragFoot)');
-    expect(shader.fragmentShader).toContain('roughnessFactor = mix(roughnessFactor');
-    // (the colour is changed after the rock's own colour map is read, the roughness after its roughness map)
-    expect(shader.fragmentShader.indexOf('cragFootShare();')).toBeGreaterThan(shader.fragmentShader.indexOf('#include <map_fragment>'));
-    expect(material.customProgramCacheKey()).toBe('first|crag-foot-colour');
+    fading(material);
+    expect(laidOn(material)).toEqual(['first', 'crag-foot', 'crag-fade']);
+    // (the material keeps the one colour node and the one roughness node: the layers are read when it is drawn)
+    expect(material.colorNode).toBe(colour); expect(material.roughnessNode).toBe(rough);
     foot.dispose();
   });
-  it('takes a picture of the land for its colour, and its band and strength as given', () => {
-    const material = new THREE.MeshStandardMaterial(), foot = createFoot({ ...land, colour: new Uint8Array(64), band: 0.8, strength: 0.7 });
-    foot.install(material);
-    const shader = fake();
-    material.onBeforeCompile(shader as never, null as never);
-    expect(shader.uniforms.cragFootPicture).toBeDefined();
-    expect(shader.uniforms.cragFootColour).toBeUndefined();
-    expect(shader.fragmentShader).toContain('texture2D(cragFootPicture');
-    expect((shader.uniforms.cragFootSize as { value: THREE.Vector4 }).value.toArray()).toEqual([4, 30, 0.8, 0.699999988079071].map((v, i) => (i === 3 ? expect.closeTo(0.7, 5) : v)));
-    expect(material.customProgramCacheKey()).toContain('crag-foot-picture');
+  it('is laid once on a material, however often it is installed', () => {
+    const material = new THREE.MeshStandardNodeMaterial(), foot = createFoot({ ...land, colour: new Uint8Array(64), band: 0.8, strength: 0.7 });
+    foot.install(material); foot.install(material); fading(material); fading(material);
+    expect(laidOn(material)).toEqual(['crag-foot', 'crag-fade']);
+    expect(lay(material, 'crag-foot', {})).toBe(false);
+    foot.dispose();
+  });
+  it('leaves a material with nothing laid on it as three made it', () => {
+    const material = new THREE.MeshStandardNodeMaterial();
+    expect(material.colorNode).toBeNull(); expect(laidOn(material)).toEqual([]);
   });
 });

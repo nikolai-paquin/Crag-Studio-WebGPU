@@ -7,7 +7,9 @@
 // read at each fragment's place (between samples, as stand() reads it). The band's upper edge is broken up by a
 // little lattice noise (K. Perlin, "An image synthesizer", SIGGRAPH 1985), so it is not a ruled line, and it reaches
 // higher where the rock lies flatter, since dust and sand settle on ledges and not on walls.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import { clamp, floor, fract, ivec2, mix, normalize, normalWorldGeometry, positionWorld, smoothstep, texture, textureLoad, uniform, vec3, vec4 } from 'three/tsl';
+import { lay, type N } from './layers';
 
 export interface FootOptions {
   /** The land's height grid, as in @crag/core's Land: sample (i, j) at index j * size + i, i east, j south, the
@@ -22,49 +24,18 @@ export interface FootOptions {
 }
 
 export interface Foot {
-  /** Splices the blend into a piece's material, after anything already spliced into it. */
-  install(material: THREE.MeshStandardMaterial): void;
+  /** Lays the blend on a piece's material, after anything already laid on it (layers.ts). */
+  install(material: THREE.MeshStandardNodeMaterial): void;
   /** The matrix that takes world space to the land's own space: keep it up to date if the land is moved. */
   readonly toLand: THREE.Matrix4;
   dispose(): void;
 }
 
-const VERTEX_HEAD = /* glsl */ `
-uniform mat4 cragFootToLand;
-varying vec3 vCragFootAt;
-varying float vCragFootUp;`;
-const VERTEX_BODY = /* glsl */ `
-  vCragFootAt = (cragFootToLand * modelMatrix * vec4(transformed, 1.0)).xyz;
-  vCragFootUp = normalize(mat3(cragFootToLand) * mat3(modelMatrix) * objectNormal).y;`;
-const fragmentHead = (picture: boolean) => /* glsl */ `
-uniform sampler2D cragFootLand;
-uniform vec4 cragFootSize; // samples a side, metres a side, the band, the strength
-${picture ? 'uniform sampler2D cragFootPicture;' : 'uniform vec3 cragFootColour;'}
-varying vec3 vCragFootAt;
-varying float vCragFootUp;
-float cragFootGround(vec2 at) {
-  vec2 f = clamp((at / cragFootSize.y + 0.5) * (cragFootSize.x - 1.0), 0.0, cragFootSize.x - 1.001), u = fract(f);
-  ivec2 i = ivec2(floor(f));
-  return mix(mix(texelFetch(cragFootLand, i, 0).r, texelFetch(cragFootLand, i + ivec2(1, 0), 0).r, u.x),
-    mix(texelFetch(cragFootLand, i + ivec2(0, 1), 0).r, texelFetch(cragFootLand, i + ivec2(1, 1), 0).r, u.x), u.y);
-}
-float cragFootHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float cragFootNoise(vec3 p) {
-  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(cragFootHash(i), cragFootHash(i + vec3(1, 0, 0)), u.x), mix(cragFootHash(i + vec3(0, 1, 0)), cragFootHash(i + vec3(1, 1, 0)), u.x), u.y),
-    mix(mix(cragFootHash(i + vec3(0, 0, 1)), cragFootHash(i + vec3(1, 0, 1)), u.x), mix(cragFootHash(i + vec3(0, 1, 1)), cragFootHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
-}
-float cragFootShare() {
-  float above = vCragFootAt.y - cragFootGround(vCragFootAt.xz);
-  // (the band: wider on rock that lies flatter, its edge moved up and down by noise at two sizes)
-  float band = cragFootSize.z * (1.0 + 2.0 * smoothstep(0.35, 0.9, vCragFootUp)) * (0.55 + 0.6 * cragFootNoise(vCragFootAt * 1.7) + 0.35 * cragFootNoise(vCragFootAt * 6.3));
-  return cragFootSize.w * (1.0 - smoothstep(0.0, band, above));
-}`;
-const fragmentColour = (picture: boolean) => /* glsl */ `
-  float cragFoot = cragFootShare();
-  diffuseColor.rgb = mix(diffuseColor.rgb, ${picture ? 'texture2D(cragFootPicture, vCragFootAt.xz / cragFootSize.y + 0.5).rgb' : 'cragFootColour'}, cragFoot);`;
-const FRAGMENT_ROUGH = /* glsl */ `
-  roughnessFactor = mix(roughnessFactor, 0.96, cragFoot);`;
+const hash = (p0: N): N => { const p: N = fract(p0.mul(0.3183099).add(0.1)).mul(17); return fract(p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z))); };
+const noise = (p: N): N => {
+  const i: N = floor(p), f: N = fract(p), u: N = f.mul(f).mul(f.mul(-2).add(3)), at = (x: number, y: number, z: number) => hash(i.add(vec3(x, y, z)));
+  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u.x), mix(at(0, 1, 0), at(1, 1, 0), u.x), u.y), mix(mix(at(0, 0, 1), at(1, 0, 1), u.x), mix(at(0, 1, 1), at(1, 1, 1), u.x), u.y), u.z);
+};
 
 /** A foot blend for the pieces stood on one land. Its pictures are shared by every material it is installed in. */
 export function createFoot(o: FootOptions): Foot {
@@ -73,25 +44,21 @@ export function createFoot(o: FootOptions): Foot {
   land.needsUpdate = true;
   const picture = o.colour instanceof Uint8Array ? new THREE.DataTexture(o.colour, o.size, o.size, THREE.RGBAFormat) : null;
   if (picture) { picture.colorSpace = THREE.SRGBColorSpace; picture.minFilter = picture.magFilter = THREE.LinearFilter; picture.needsUpdate = true; }
-  const toLand = new THREE.Matrix4();
-  const uniforms = {
-    cragFootLand: { value: land }, cragFootToLand: { value: toLand }, cragFootSize: { value: new THREE.Vector4(o.size, o.extent, o.band ?? 0.5, o.strength ?? 0.9) },
-    ...(picture ? { cragFootPicture: { value: picture } } : { cragFootColour: { value: new THREE.Color(o.colour as THREE.ColorRepresentation) } }),
-  };
+  const toLand = new THREE.Matrix4(), band = o.band ?? 0.5, strength = o.strength ?? 0.9;
+  // Each fragment's place in the land's own space (a copy's own place too, where many are drawn in one call), and
+  // how far its face lies from upright there.
+  const toLandNode: N = uniform(toLand), at: N = toLandNode.mul(vec4(positionWorld, 1)).xyz, up: N = normalize(toLandNode.mul(vec4(normalWorldGeometry, 0)).xyz).y;
+  // (the ground under it: the four samples round the place, read one by one and mixed, as stand() reads them)
+  const f: N = clamp(at.xz.div(o.extent).add(0.5).mul(o.size - 1), 0, o.size - 1.001), u: N = fract(f), i: N = ivec2(floor(f) as N);
+  const sample = (x: number, y: number): N => (textureLoad(land, i.add(ivec2(x, y))) as N).r;
+  const ground: N = mix(mix(sample(0, 0), sample(1, 0), u.x), mix(sample(0, 1), sample(1, 1), u.x), u.y), above: N = at.y.sub(ground);
+  // (the band: wider on rock that lies flatter, its edge moved up and down by noise at two sizes)
+  const wide: N = smoothstep(0.35, 0.9, up).mul(2).add(1).mul(band).mul(noise(at.mul(1.7)).mul(0.6).add(0.55).add(noise(at.mul(6.3)).mul(0.35)));
+  const share: N = smoothstep(0, wide, above).oneMinus().mul(strength);
+  const colour: N = picture ? (texture(picture, at.xz.div(o.extent).add(0.5)) as N).rgb : uniform(new THREE.Color(o.colour as THREE.ColorRepresentation));
   return {
     toLand,
-    install(material) {
-      const before = material.onBeforeCompile, keyBefore = material.customProgramCacheKey;
-      material.onBeforeCompile = (shader, renderer) => {
-        before?.call(material, shader, renderer);
-        Object.assign(shader.uniforms, uniforms);
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${VERTEX_HEAD}`).replace('#include <project_vertex>', `#include <project_vertex>${VERTEX_BODY}`);
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>${fragmentHead(!!picture)}`)
-          .replace('#include <map_fragment>', `#include <map_fragment>${fragmentColour(!!picture)}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${FRAGMENT_ROUGH}`);
-      };
-      material.customProgramCacheKey = () => `${keyBefore?.call(material) ?? ''}|crag-foot-${picture ? 'picture' : 'colour'}`;
-      material.needsUpdate = true;
-    },
+    install(material) { lay(material, 'crag-foot', { colour: (rgb) => mix(rgb, colour, share), roughness: (rough) => mix(rough, 0.96, share) }); },
     dispose() { land.dispose(); picture?.dispose(); },
   };
 }

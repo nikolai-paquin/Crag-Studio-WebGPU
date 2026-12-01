@@ -9,7 +9,7 @@
 // of sine waves, whose second derivatives are sums of the same sines, so nothing is traced: a small picture of the
 // brightness is worked out on the CPU each frame and thrown by a spot light, as a slide is by a projector. Whatever
 // the light falls on takes the pattern, with no change to any material.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 
 export interface CausticsOptions {
   /** The side of the picture, pixels (default 256). */

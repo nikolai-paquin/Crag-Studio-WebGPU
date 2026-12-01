@@ -30,7 +30,7 @@ for (let i = 0; i < 120 && !up; i++) { try { up = (await fetch(base)).ok; } catc
 if (!up) { console.error('The bench did not start.'); process.exit(1); }
 
 const { chromium } = await import('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const open = async (query) => {
   const page = await (await browser.newContext({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1 })).newPage();
   await page.goto(`${base}/?shot&light=${light}${query}`);

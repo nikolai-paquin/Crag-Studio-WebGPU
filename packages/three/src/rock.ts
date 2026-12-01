@@ -1,6 +1,6 @@
 // A built rock as three.js objects: one mesh per level of detail, each with its own baked maps (colour, normal,
 // occlusion and roughness), or, for a preview, one mesh coloured at its vertices. three.js is the user's own copy.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { Level, Rock } from '@crag/core';
 import { disposeObject } from './dispose';
 import { glassOf, litMaterial, type Glass } from './ice';
@@ -50,7 +50,7 @@ function meshOf(level: Level, glass?: Glass): { mesh: THREE.Mesh; looks: Record<
   g.setAttribute('position', new THREE.BufferAttribute(level.positions, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(level.normals, 3));
   g.setIndex(new THREE.BufferAttribute(level.indices, 1));
-  let lit: THREE.MeshStandardMaterial;
+  let lit: THREE.MeshStandardNodeMaterial;
   const looks = {} as Record<Show, THREE.Material>;
   if (level.maps) {
     g.setAttribute('uv', new THREE.BufferAttribute(level.uvs, 2));
@@ -58,16 +58,16 @@ function meshOf(level: Level, glass?: Glass): { mesh: THREE.Mesh; looks: Record<
     const m = level.maps, colour = texture(m.colour, m.size, true), normal = texture(m.normal, m.size, false), orm = texture(m.orm, m.size, false), height = texture(m.height, m.size, false);
     // (occlusion in red, roughness in green, metalness in blue: three reads each from its own channel of the one picture)
     lit = litMaterial({ map: colour, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 }, glass);
-    looks.colour = new THREE.MeshBasicMaterial({ map: colour, toneMapped: false });
-    looks.normal = new THREE.MeshBasicMaterial({ map: normal, toneMapped: false });
-    looks.data = new THREE.MeshBasicMaterial({ map: orm, toneMapped: false });
-    looks.height = new THREE.MeshBasicMaterial({ map: height, toneMapped: false });
+    looks.colour = new THREE.MeshBasicNodeMaterial({ map: colour, toneMapped: false });
+    looks.normal = new THREE.MeshBasicNodeMaterial({ map: normal, toneMapped: false });
+    looks.data = new THREE.MeshBasicNodeMaterial({ map: orm, toneMapped: false });
+    looks.height = new THREE.MeshBasicNodeMaterial({ map: height, toneMapped: false });
   } else {
     const c = level.colours ?? new Uint8Array(level.positions.length).fill(150), linear = new Float32Array(c.length);
     for (let i = 0; i < c.length; i++) linear[i] = srgbToLinear(c[i] / 255);
     g.setAttribute('color', new THREE.BufferAttribute(linear, 3));
-    lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-    looks.colour = looks.normal = looks.data = looks.height = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    lit = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+    looks.colour = looks.normal = looks.data = looks.height = new THREE.MeshBasicNodeMaterial({ vertexColors: true, toneMapped: false });
   }
   looks.lit = lit;
   const mesh = new THREE.Mesh(g, lit);
@@ -76,7 +76,7 @@ function meshOf(level: Level, glass?: Glass): { mesh: THREE.Mesh; looks: Record<
 }
 
 /** Sets a lit material wet by `amount` (0 to 1, clamped): darker colour, lower roughness. `dry` is its roughness as built. */
-export function wetten(material: THREE.MeshStandardMaterial, dry: number, amount: number) {
+export function wetten(material: THREE.MeshStandardNodeMaterial, dry: number, amount: number) {
   const w = Math.min(1, Math.max(0, Number.isFinite(amount) ? amount : 0));
   material.color.setScalar(1 - 0.45 * w);
   material.roughness = dry * (1 - 0.7 * w);
@@ -105,12 +105,12 @@ export function createRock(rock: Rock): RockObject {
   };
   Object.defineProperty(group, 'levelCount', { value: Math.max(1, ...parts.map((p) => p.levels.length)) });
   group.setLevel = (level) => { chosen = level; apply(); };
-  group.setShow = (show) => { for (const p of parts) for (const l of p.levels) { const w = (l.mesh.material as THREE.MeshStandardMaterial).wireframe; l.mesh.material = l.looks[show]; (l.mesh.material as THREE.MeshStandardMaterial).wireframe = w; } };
-  group.setWireframe = (on) => { for (const p of parts) for (const l of p.levels) for (const m of Object.values(l.looks)) (m as THREE.MeshStandardMaterial).wireframe = on; };
+  group.setShow = (show) => { for (const p of parts) for (const l of p.levels) { const w = (l.mesh.material as THREE.MeshStandardNodeMaterial).wireframe; l.mesh.material = l.looks[show]; (l.mesh.material as THREE.MeshStandardNodeMaterial).wireframe = w; } };
+  group.setWireframe = (on) => { for (const p of parts) for (const l of p.levels) for (const m of Object.values(l.looks)) (m as THREE.MeshStandardNodeMaterial).wireframe = on; };
   // (the lit material's roughness as built, kept so that wet 0 gives it back exactly)
   const dryRough = new Map<THREE.Material, number>();
-  for (const p of parts) for (const l of p.levels) dryRough.set(l.looks.lit, (l.looks.lit as THREE.MeshStandardMaterial).roughness);
-  group.setWet = (amount) => { for (const [m, r] of dryRough) wetten(m as THREE.MeshStandardMaterial, r, amount); };
+  for (const p of parts) for (const l of p.levels) dryRough.set(l.looks.lit, (l.looks.lit as THREE.MeshStandardNodeMaterial).roughness);
+  group.setWet = (amount) => { for (const [m, r] of dryRough) wetten(m as THREE.MeshStandardNodeMaterial, r, amount); };
   group.triangles = () => parts.reduce((sum, p) => sum + p.levels.reduce((s, l) => s + (l.mesh.visible ? (l.mesh.geometry.index?.count ?? 0) / 3 : 0), 0), 0);
   group.dispose = () => {
     for (const p of parts) for (const l of p.levels) { l.mesh.geometry.dispose(); for (const m of new Set(Object.values(l.looks))) { for (const v of Object.values(m)) if (v && (v as THREE.Texture).isTexture) (v as THREE.Texture).dispose(); m.dispose(); } }
@@ -140,12 +140,12 @@ export interface Place { x: number; y: number; z: number; turn: number; scale: r
 
 /** The first piece of a rock, built here or loaded from a GLB, as what a stand needs of it: each level's geometry
  * and lit material, the piece's span (its box's diagonal, metres), and a way to free them. */
-export function levelsOf(rock: Rock | LoadedRock): { levels: { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial }[]; span: number; owned: () => void } {
+export function levelsOf(rock: Rock | LoadedRock): { levels: { geometry: THREE.BufferGeometry; material: THREE.MeshStandardNodeMaterial }[]; span: number; owned: () => void } {
   const piece = rock.pieces[0], b = piece.bounds, span = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
   if ('source' in rock) return { levels: rock.pieces[0].levels.map((l) => ({ geometry: l.geometry, material: l.material })), span, owned: () => rock.dispose() };
   const glass = glassOf(rock.clear, piece.bounds), made = rock.pieces[0].levels.map((l) => meshOf(l, glass));
   return {
-    levels: made.map((l) => ({ geometry: l.mesh.geometry, material: l.looks.lit as THREE.MeshStandardMaterial })), span,
+    levels: made.map((l) => ({ geometry: l.mesh.geometry, material: l.looks.lit as THREE.MeshStandardNodeMaterial })), span,
     owned: () => { for (const l of made) { l.mesh.geometry.dispose(); for (const m of new Set(Object.values(l.looks))) { for (const v of Object.values(m)) if (v && (v as THREE.Texture).isTexture) (v as THREE.Texture).dispose(); m.dispose(); } } },
   };
 }
@@ -155,12 +155,12 @@ export function levelsOf(rock: Rock | LoadedRock): { levels: { geometry: THREE.B
  * rock's geometry, materials and maps. The rock is one built here or one loaded from a GLB (its first piece).
  * `places` gives each copy's position, turn about the upright and scale.
  * `dress`, if given, is handed each level's material once before it is used, for a scene that lights its own way
- * (a land's shadow, say) to splice that in. `foot`, if given, fades the land's ground onto each piece where it meets
+ * (a land's shadow, say) to lay that on it (see lay() in layers.ts). `foot`, if given, fades the land's ground onto each piece where it meets
  * the land (see createFoot()); the group is taken to lie in the land's own space.
  * This makes one object, and so one draw call or more, for every copy: right for a few pieces looked at closely.
  * For a land's worth of rock use standMany(), which draws all the copies of a level in one call.
  */
-export function standRock(rock: Rock | LoadedRock, places: readonly Place[], dress?: (material: THREE.MeshStandardMaterial) => void, foot?: Foot): THREE.Group & { dispose(): void } {
+export function standRock(rock: Rock | LoadedRock, places: readonly Place[], dress?: (material: THREE.MeshStandardNodeMaterial) => void, foot?: Foot): THREE.Group & { dispose(): void } {
   const group = new THREE.Group() as THREE.Group & { dispose(): void };
   group.name = `${rock.id} stood`;
   const { levels, span, owned } = levelsOf(rock);

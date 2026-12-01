@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const out = resolve(process.argv[2] ?? 'loop/shots/ground'), scenes = (process.argv[3] ?? 'gravel-lot,raked-gravel,dry-riverbed,shingle-beach,scree-slope').split(',');
 mkdirSync(out, { recursive: true });
 const { chromium } = await import('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 for (const scene of scenes) {
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 800 }, deviceScaleFactor: 1 })).newPage();
   page.on('pageerror', (e) => console.log('page error', e.message));

@@ -11,8 +11,8 @@
 // &walk=0 to stand still, &shot to hold still, measure both ways and set window.__ready. Keys: 1 objects,
 // 2 instanced, space to stop or start walking, b to measure again, c a column field behind the line (the cheap far
 // form, in the built rock's average colour), h the first pieces' collision hulls. Scripts drive it through window.cragLine.
-import * as THREE from 'three';
-import { createColumnField, loadRock, standMany, standRock, type ColumnField, type LoadedRock, type Many, type Place } from '@crag/three';
+import * as THREE from 'three/webgpu';
+import { createColumnField, createRenderer, finished, loadRock, standMany, standRock, type ColumnField, type LoadedRock, type Many, type Place } from '@crag/three';
 import wallA from '../../../out/basalt-kit/basalt-kit-wall-a.glb?url';
 import wallB from '../../../out/basalt-kit/basalt-kit-wall-b.glb?url';
 
@@ -24,12 +24,12 @@ let mode: Mode = params.get('mode') === 'objects' ? 'objects' : 'instanced';
 
 async function main() {
   const canvas = document.createElement('canvas');
-  let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { note.textContent = 'This browser cannot draw WebGL.'; return; }
+  const renderer = await createRenderer({ canvas });
+  if (!renderer) { note.textContent = 'This browser has no WebGPU, which this page draws with.'; return; }
   holder.append(canvas);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#b9cfe0');
@@ -42,7 +42,7 @@ async function main() {
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#6f6a5c', roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#6f6a5c', roughness: 1 }));
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -103,27 +103,29 @@ async function main() {
     sun.position.set(along + 30 - 60, 110, 90);
   };
   const resize = () => { const w = holder.clientWidth || 1, h = holder.clientHeight || 1; renderer.setSize(w, h, false); canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; camera.aspect = w / h; camera.updateProjectionMatrix(); };
-  const frame = () => { place(); for (const m of many) m.update(camera); renderer.render(scene, camera); };
+  renderer.info.autoReset = false;
+  const frame = () => { place(); for (const m of many) m.update(camera); renderer.info.reset(); renderer.render(scene, camera); };
 
-  // What a way of drawing costs here: frames drawn back to back, waiting for the graphics card each time (reading a
-  // pixel makes it finish), so the time is true even in a hidden tab, where the frame counter is not.
-  const pixel = new Uint8Array(4), gl = renderer.getContext();
-  const measure = (which: Mode, frames = 90) => {
+  // What a way of drawing costs here: frames drawn back to back, waiting for the graphics card each time (the
+  // page waits for it to say it has finished), so the time is true even in a hidden tab, where the frame counter is not.
+  const measure = async (which: Mode, frames = 90) => {
     show(which);
-    for (let i = 0; i < 12; i++) { frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+    for (let i = 0; i < 12; i++) { frame(); await finished(renderer); }
     const t = performance.now();
-    for (let i = 0; i < frames; i++) { frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+    for (let i = 0; i < frames; i++) { frame(); await finished(renderer); }
     const ms = (performance.now() - t) / frames;
-    return { mode: which, ms, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, objects: which === 'objects' ? copies : many.length * triangles.length, levels: which === 'instanced' ? many.map((m) => m.drawn()).reduce((a, b) => a.map((v, i) => v + b[i])) : null };
+    return { mode: which, ms, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, objects: which === 'objects' ? copies : many.length * triangles.length, levels: which === 'instanced' ? many.map((m) => m.drawn()).reduce((a, b) => a.map((v, i) => v + b[i])) : null };
   };
-  let results: ReturnType<typeof measure>[] = [];
+  let results: Awaited<ReturnType<typeof measure>>[] = [];
   const report = () => {
     const row = (r: (typeof results)[number]) => `<tr><td>${r.mode === 'objects' ? 'One object a copy (standRock)' : 'Instanced (standMany)'}</td><td><b>${r.calls}</b></td><td>${r.triangles.toLocaleString()}</td><td><b>${r.ms.toFixed(2)} ms</b></td><td>${r.levels ? r.levels.join(' / ') : ''}</td></tr>`;
     note.innerHTML = `<b>${copies}</b> basalt wall pieces along ${Math.round(length)} m, from pre-built files: ${megabytes.toFixed(1)} MB read and made ready in <b>${Math.round(loadMs)} ms</b> (${Math.round(fetched - started)} ms of it fetching); nothing built. Each piece is ${triangles.join(' / ')} triangles at its four levels.`
       + `<table><tr><th>Drawn as</th><th>Draw calls</th><th>Triangles</th><th>Frame</th><th>Copies at each level</th></tr>${results.map(row).join('')}</table>`
       + `Showing <b>${mode}</b>. <kbd>1</kbd> objects, <kbd>2</kbd> instanced, <kbd>space</kbd> ${walking ? 'stop' : 'walk'}, <kbd>b</kbd> measure again, <kbd>c</kbd> column field${field ? ` (${field.columns.toLocaleString()} columns, ${field.triangles.toLocaleString()} triangles, one draw call)` : ''}, <kbd>h</kbd> collision hulls. Draw calls and triangles count the shadow pass too.`;
   };
-  const bench = () => { const keep = mode; results = [measure('objects'), measure('instanced')]; show(keep); report(); return results; };
+  // (a measurement waits on the graphics card between frames: the page's own frames hold off until it is done)
+  let measuring: Promise<unknown> | null = null;
+  const bench = () => (measuring = (async () => { const keep = mode; results = [await measure('objects'), await measure('instanced')]; measuring = null; show(keep); report(); return results; })());
 
   resize();
   addEventListener('resize', resize);
@@ -139,7 +141,7 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     // (walking along the line at a brisk pace, and back to the start at its end)
     if (walking) { along += 9 * dt; if (along > length / 2 - 120) along = -length / 2 + 40; }
-    if (!document.hidden) frame();
+    if (!document.hidden && !measuring) frame();
     requestAnimationFrame(tick);
   };
   frame();
@@ -147,6 +149,7 @@ async function main() {
     columns: (on: boolean) => { columns(on); frame(); return field ? { columns: field.columns, triangles: field.triangles } : null; }, hulls: (on: boolean) => { wires(on); frame(); } };
   if (params.has('columns')) columns(true);
   if (params.has('hulls')) wires(true);
+  await measuring;
   (window as unknown as { __ready: boolean }).__ready = true;
   if (!shot) requestAnimationFrame(tick);
 }

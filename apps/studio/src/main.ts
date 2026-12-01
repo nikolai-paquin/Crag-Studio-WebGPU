@@ -64,7 +64,7 @@ let work: Recipe = shared ?? structuredClone(fileOf(params.get('rock') ?? '') ??
 if (!shared && params.has('seed') && Number.isInteger(Number(params.get('seed')))) work.seed = Number(params.get('seed')) >>> 0;
 const past = new History<Recipe>(structuredClone(work));
 
-const stage = createStage($('stage'), { lighting: view.light, still: shot, zoom: Number(params.get('zoom')) || 1 });
+const stage = await createStage($('stage'), { lighting: view.light, still: shot, zoom: Number(params.get('zoom')) || 1 });
 if (stage && (params.has('turn') || params.has('tilt'))) stage.setView({ turn: params.has('turn') ? (Number(params.get('turn')) * Math.PI) / 180 : undefined, tilt: params.has('tilt') ? (Number(params.get('tilt')) * Math.PI) / 180 : undefined });
 if (stage && shot && !params.has('turn')) stage.setView({ turn: 0.6 });
 stage?.setGroundCut(!view.whole);
@@ -465,7 +465,7 @@ const api = {
 };
 (window as unknown as { cragStudio: typeof api }).cragStudio = api;
 
-if (!stage) $('stage').append(el('p', { className: 'none', textContent: 'This browser cannot draw WebGL, so the rock is not shown. The recipes are still listed.' }));
+if (!stage) $('stage').append(el('p', { className: 'none', textContent: 'This browser has no WebGPU, so the rock is not shown. The recipes are still listed.' }));
 if (!entries.length) $('stage').append(el('p', { className: 'none', textContent: 'No rocks yet: add rocks/<kind>/<id>/recipe.json.' }));
 inspector.render(work);
 mark();

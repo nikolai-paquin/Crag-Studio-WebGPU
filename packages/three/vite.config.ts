@@ -1,11 +1,9 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { glslMinify } from './glsl-minify.mjs';
 
-// three.js stays the user's own copy, and @crag/core is its own package: neither is bundled in.
-// (shader text minified by glsl-minify.mjs, the JavaScript's whitespace too: the runtime budget is counted on these files)
+// three.js stays the user's own copy (its WebGPU build and its shading language, 'three/webgpu' and 'three/tsl'),
+// and @crag/core is its own package: neither is bundled in. The runtime budget is counted on the file this makes.
 export default defineConfig({
-  plugins: [glslMinify()],
   build: {
     target: 'es2022',
     lib: { entry: { index: resolve(__dirname, 'src/index.ts') }, formats: ['es'] },

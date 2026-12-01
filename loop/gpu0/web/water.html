@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>water colour</title><script type="module">
+// M1 (a one-off sum): which background colour three's WebGPU renderer, with the stage's tone mapping, shows as the
+// water colour the WebGL stage showed (#13505e, which WebGL did not tone-map). Found by drawing and correcting.
+import * as THREE from 'three/webgpu';
+const renderer = new THREE.WebGPURenderer({ antialias: false }); await renderer.init();
+renderer.setSize(8, 8, false); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), want = new THREE.Color(0x13505e), c = want.clone();
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const cv = document.createElement('canvas'); cv.width = cv.height = 8; const g = cv.getContext('2d', { willReadFrequently: true });
+let got;
+for (let i = 0; i < 60; i++) {
+  scene.background = c.clone(); renderer.render(scene, camera); await renderer.backend.device.queue.onSubmittedWorkDone(); const url = renderer.domElement.toDataURL(); const im = new Image(); im.src = url; await im.decode(); g.drawImage(im, 0, 0);
+  const p = g.getImageData(4, 4, 1, 1).data; got = [p[0], p[1], p[2]];
+  const k = 0.5, wr = lin(0x13 / 255), wg = lin(0x50 / 255), wb = lin(0x5e / 255); c.r = Math.max(0, c.r + k * (wr - lin(p[0] / 255))); c.g = Math.max(0, c.g + k * (wg - lin(p[1] / 255))); c.b = Math.max(0, c.b + k * (wb - lin(p[2] / 255)));
+}
+window.__answer = { hex: c.getHexString(), linear: [c.r, c.g, c.b], shows: got, wanted: [0x13, 0x50, 0x5e] };
+</script>

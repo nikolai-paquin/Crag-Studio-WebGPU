@@ -8,7 +8,7 @@ if (process.argv.length < 5) { console.log('node scripts/swap.mjs <out-dir> <sha
 const out = resolve(process.argv[2]), shape = process.argv[3], rocks = process.argv[4].split(','), turn = Number(process.argv[5] ?? 25);
 mkdirSync(out, { recursive: true });
 const { chromium } = await import('playwright');
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await (await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1 })).newPage();
 await page.goto(`http://localhost:5211/?rock=${shape}&shot`);
 await page.waitForFunction(() => window.cragStudio?.stats?.() != null, null, { timeout: 400000 });

@@ -10,10 +10,10 @@
 // Address (ground.html): ?scene=<id> (default dry-riverbed), &walk=0 to stand still, &shot to hold still and set
 // window.__ready. Keys: 1 to 5 the grounds, g the stones on and off, space to stop or start walking, b to measure
 // again. Scripts drive it through window.cragGround.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { build, buildGround, dress, kitOf, normalise, type GroundOptions, type Recipe, type Rock } from '@crag/core';
 import { enumRow, sliderRow } from './inspector';
-import { createCaustics, createGroundMaterial, createScatter, type GroundMaterial, type GroundMaterialOptions, type Scatter, type ScatterOptions } from '@crag/three';
+import { createCaustics, createRenderer, finished, createGroundMaterial, createScatter, type GroundMaterial, type GroundMaterialOptions, type Scatter, type ScatterOptions } from '@crag/three';
 
 const files = import.meta.glob('../../../rocks/**/recipe.json', { eager: true, import: 'default' }) as Record<string, Recipe>;
 const recipe = (id: string) => { const r = Object.values(files).find((f) => f.id === id); if (!r) throw new Error(`No recipe called ${id}.`); return r; };
@@ -119,11 +119,11 @@ const pngOf = async (data: Uint8Array, size: number): Promise<Uint8Array> => {
 
 async function main() {
   const canvas = document.createElement('canvas');
-  let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { note.textContent = 'This browser cannot draw WebGL.'; return; }
+  const renderer = await createRenderer({ canvas });
+  if (!renderer) { note.textContent = 'This browser has no WebGPU, which this page draws with.'; return; }
   holder.append(canvas);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
   const hemi = new THREE.HemisphereLight('#dbe8f5', '#6b5d4c', 1.0);
   scene.add(hemi);
@@ -158,7 +158,7 @@ async function main() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1)); g.computeVertexNormals();
     land = new THREE.Mesh(g, material.material); land.receiveShadow = true; scene.add(land);
-    if (current.water !== undefined) { water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2f6f7a', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.82 })); water.position.y = current.water; scene.add(water); }
+    if (current.water !== undefined) { water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#2f6f7a', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.82 })); water.position.y = current.water; scene.add(water); }
     let kinds = 0;
     for (const s of current.scatter) { const rocks = stonesFor(s.stones()); kinds += rocks.length; const sc = createScatter(rocks, { ground: current.height, ...s.options, ...(current.water !== undefined ? { mask: (x: number, z: number) => (current.height(x, z) > current.water! + 0.05 ? 1 : 0) } : {}) }); scatters.push(sc); scene.add(sc.group); sc.group.visible = stonesOn; }
     facts = { bakeMs: baked.ms, buildMs: performance.now() - t1, stones: ground.stones, span: ground.span, size: ground.size, kinds };
@@ -184,21 +184,21 @@ async function main() {
     if (caustics.light.visible) caustics.update(shot ? 0 : water1, x, current.height(x, z + 12), z + 12);
   };
   const resize = () => { const w = holder.clientWidth || 1, h = holder.clientHeight || 1; renderer.setSize(w, h, false); canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; camera.aspect = w / h; camera.updateProjectionMatrix(); };
-  const frame = () => { place(); if (stonesOn) for (const s of scatters) s.update(camera); renderer.render(scene, camera); };
+  renderer.info.autoReset = false;
+  const frame = () => { place(); if (stonesOn) for (const s of scatters) s.update(camera); renderer.info.reset(); renderer.render(scene, camera); };
 
   // What it costs: frames drawn back to back, the eye moving on each (so the stones are stood afresh as in play),
   // waiting for the graphics card each time, as the line bench does.
-  const pixel = new Uint8Array(4), gl = renderer.getContext();
-  const measure = (on: boolean, frames = 90) => {
+  const measure = async (on: boolean, frames = 90) => {
     const keep = stonesOn, at = along; stonesOn = on; for (const s of scatters) s.group.visible = on;
-    for (let i = 0; i < 10; i++) { along += 0.15; frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+    for (let i = 0; i < 10; i++) { along += 0.15; frame(); await finished(renderer); }
     const t = performance.now();
-    for (let i = 0; i < frames; i++) { along += 0.15; frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
-    const out = { stones: on, ms: (performance.now() - t) / frames, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, stood: on ? scatters.reduce((n, s) => n + s.stones(), 0) : 0 };
+    for (let i = 0; i < frames; i++) { along += 0.15; frame(); await finished(renderer); }
+    const out = { stones: on, ms: (performance.now() - t) / frames, calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, stood: on ? scatters.reduce((n, s) => n + s.stones(), 0) : 0 };
     stonesOn = keep; along = at; for (const s of scatters) s.group.visible = keep;
     return out;
   };
-  let results: ReturnType<typeof measure>[] = [];
+  let results: Awaited<ReturnType<typeof measure>>[] = [];
   const report = () => {
     if (!results.length) { note.innerHTML = `<b>${current.name}</b>, as edited: ${facts.stones.toLocaleString()} stones baked into ${facts.span.toFixed(1)} m at ${facts.size} px in <b>${Math.round(facts.bakeMs)} ms</b>. <kbd>b</kbd> measures what it costs to draw; <kbd>g</kbd> stones ${stonesOn ? 'off' : 'on'}, <kbd>space</kbd> ${walking ? 'stop' : 'walk'}.`; return; }
     const row = (r: (typeof results)[number]) => `<tr><td>${r.stones ? 'Ground and stones' : 'Ground alone'}</td><td><b>${r.calls}</b></td><td>${r.triangles.toLocaleString()}</td><td>${r.stood.toLocaleString()}</td><td><b>${r.ms.toFixed(2)} ms</b></td></tr>`;
@@ -206,7 +206,9 @@ async function main() {
       + `<table><tr><th>Drawn</th><th>Draw calls</th><th>Triangles</th><th>Stones stood</th><th>Frame</th></tr>${results.map(row).join('')}</table>`
       + `<kbd>1</kbd> to <kbd>${grounds.length}</kbd> the grounds; <kbd>g</kbd> stones ${stonesOn ? 'off' : 'on'}, <kbd>space</kbd> ${walking ? 'stop' : 'walk'}, <kbd>b</kbd> measure again. Draw calls and triangles count the shadow pass too.`;
   };
-  const bench = () => { results = [measure(false), measure(true)]; frame(); report(); return results; };
+  // (a measurement waits on the graphics card between frames: the page's own frames hold off until it is done)
+  let measuring: Promise<unknown> | null = null;
+  const bench = () => (measuring = (async () => { results = [await measure(false), await measure(true)]; measuring = null; frame(); report(); return results; })());
   const pick = (name: string) => { if (!SCENES.has(name)) return; edited = structuredClone(SCENES.get(name)!); note.textContent = 'Baking the ground and building its stones…'; show(); resize(); bench(); panel(); for (const [id, b] of buttons) b.setAttribute('aria-current', String(id === name)); if (!shot) history.replaceState(null, '', `?scene=${name}`); };
   // The list of grounds, at the side.
   const side = document.getElementById('list')!, buttons = new Map<string, HTMLButtonElement>();
@@ -325,13 +327,14 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (walking) { along += 1.6 * dt; if (along > 380) along = 0; }
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) water1 += dt;
-    if (!document.hidden) frame();
+    if (!document.hidden && !measuring) frame();
     requestAnimationFrame(tick);
   };
   frame();
   (window as unknown as Record<string, unknown>).cragGround = { bench, results: () => results, scene: (name: string) => pick(name), grounds: () => grounds.map((g) => ({ id: g.id, name: g.name })),
     /** The ground on show as edited, and changing one of its numbers by its place in the file ('bake.most', 'material.depth', 'scatter.0.options.density'). */
     ground: () => structuredClone(edited), set: (path: string, value: number | string) => { const keys = path.split('.'); let at = edited as unknown as Record<string, unknown>; for (const k of keys.slice(0, -1)) at = (at[k] ??= {}) as Record<string, unknown>; at[keys[keys.length - 1]] = value; clearTimeout(pending); show(true); results = []; frame(); report(); panel(); }, save, exportZip, stones: (on: boolean) => { stonesOn = on; for (const s of scatters) s.group.visible = on; frame(); }, at: (z: number) => { along = z; frame(); }, screenshot: () => { frame(); return canvas.toDataURL('image/png'); }, facts: () => facts };
+  await measuring;
   (window as unknown as { __ready: boolean }).__ready = true;
   if (!shot) requestAnimationFrame(tick);
 }

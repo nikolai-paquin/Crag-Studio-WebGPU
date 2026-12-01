@@ -10,7 +10,9 @@
 //
 // The design is the owner's own, from the island built with this tool's rock ("Island test with my assets",
 // src/levels.ts, same author): written there because standRock() makes one object for every copy.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import { attribute, Discard, dot, fract, screenCoordinate, select, vec2 } from 'three/tsl';
+import { lay, type N } from './layers';
 import type { Rock } from '@crag/core';
 import type { LoadedRock } from './load';
 import { levelsOf, type Place } from './rock';
@@ -28,7 +30,7 @@ export interface ManyOptions {
    * screen as the one before, as standRock() has it. */
   until?: readonly number[];
   /** Handed each level's material once before it is used, for a scene that lights its own way. */
-  dress?: (material: THREE.MeshStandardMaterial) => void;
+  dress?: (material: THREE.MeshStandardNodeMaterial) => void;
   /** Fades the land's ground onto each copy where it meets the land (see createFoot()). */
   foot?: Foot;
 }
@@ -48,22 +50,18 @@ export interface Many {
 
 /** Makes a material leave out a share of its pixels by each copy's `aFade`: 1 and over draws all of it; under 1,
  * that share; below zero, the share a copy fading the other way leaves out. */
-export function fading(material: THREE.Material) {
-  if (material.userData.cragFading) return;
-  material.userData.cragFading = true;
-  const before = material.onBeforeCompile, key = material.customProgramCacheKey;
-  material.onBeforeCompile = (shader, renderer) => {
-    before.call(material, shader, renderer);
-    // (only an instanced mesh has a fade for each copy: the same material on a plain mesh, as standRock() uses it, draws whole)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n#ifdef USE_INSTANCING\nattribute float aFade;\n#endif\nvarying float vCragFade;').replace('void main() {', 'void main() {\n#ifdef USE_INSTANCING\n  vCragFade = aFade;\n#else\n  vCragFade = 2.0;\n#endif');
-    // (the pattern is interleaved gradient noise: J. Jimenez, "Next generation post processing in Call of Duty:
-    // Advanced Warfare", SIGGRAPH 2014 course notes. It is even at any share and has no visible grain of its own.)
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCragFade;').replace('void main() {', `void main() {
-  { float door = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (vCragFade < 0.0 ? -vCragFade < 1.0 - door : vCragFade < door) discard; }`);
-  };
-  material.customProgramCacheKey = () => `${key.call(material)}|crag-fading`;
-  material.needsUpdate = true;
+export function fading(material: THREE.MeshStandardNodeMaterial) {
+  lay(material, 'crag-fade', {
+    colour: (rgb, builder) => {
+      // (only a mesh with a fade for each copy has one: the same material on a plain mesh, as standRock() uses it, draws whole)
+      if (!builder.geometry?.hasAttribute?.('aFade')) return rgb;
+      // (the pattern is interleaved gradient noise: J. Jimenez, "Next generation post processing in Call of Duty:
+      // Advanced Warfare", SIGGRAPH 2014 course notes. It is even at any share and has no visible grain of its own.)
+      const fade: N = attribute('aFade', 'float'), door: N = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
+      Discard(select(fade.lessThan(0), fade.negate().lessThan(door.oneMinus()), fade.lessThan(door)));
+      return rgb;
+    },
+  });
 }
 
 const sphere = new THREE.Sphere(), frustum = new THREE.Frustum(), view = new THREE.Matrix4(), eye = new THREE.Vector3(), toLocal = new THREE.Matrix4();

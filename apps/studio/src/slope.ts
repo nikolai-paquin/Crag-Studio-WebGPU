@@ -8,7 +8,7 @@
 // view, &light=, &shot to hold still and set window.__ready when drawn. Scripts drive it through window.cragSlope.
 import { kitOf, normalise, stand, validate, type Land, type Recipe, type Rock, type StandPiece } from '@crag/core';
 import { createFoot, createStage, standRock, LIGHTINGS, type Lighting } from '@crag/three';
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { BuildReply, BuildRequest } from './worker';
 
 const params = new URLSearchParams(location.search), shot = params.has('shot');
@@ -43,8 +43,8 @@ if (params.get('outcrop')) {
 
 async function main() {
   const light = (LIGHTINGS as readonly string[]).includes(params.get('light') ?? '') ? (params.get('light') as Lighting) : 'studio';
-  const stage = createStage(document.getElementById('stage')!, { lighting: light, still: shot, zoom: Number(params.get('zoom')) || 2.6 });
-  if (!stage) { note.textContent = 'This browser cannot draw WebGL.'; return; }
+  const stage = await createStage(document.getElementById('stage')!, { lighting: light, still: shot, zoom: Number(params.get('zoom')) || 2.6 });
+  if (!stage) { note.textContent = 'This browser has no WebGPU, which this page draws with.'; return; }
   stage.setGroundCut(false);
   const rocks = await Promise.all(parts.map(buildPiece));
   const pieces: StandPiece[] = rocks.map((r, i) => {
@@ -64,7 +64,7 @@ async function main() {
   ground.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   ground.setIndex(indices);
   ground.computeVertexNormals();
-  const earth = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: GROUND, roughness: 1, metalness: 0 }));
+  const earth = new THREE.Mesh(ground, new THREE.MeshStandardNodeMaterial({ color: GROUND, roughness: 1, metalness: 0 }));
   earth.receiveShadow = true;
   scene.add(earth);
   // (the ground faded onto the rock where the two meet, unless &foot=none)

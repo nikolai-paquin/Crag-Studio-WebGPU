@@ -1,5 +1,5 @@
 // Giving back the graphics memory a rock (or anything else) holds: geometries, materials and their textures.
-import type * as THREE from 'three';
+import type * as THREE from 'three/webgpu';
 
 /** Frees one material and any textures it holds. */
 export function disposeMaterial(material: THREE.Material) {

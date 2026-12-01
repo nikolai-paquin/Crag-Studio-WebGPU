@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { build, defaults, type Recipe } from '@crag/core';
 import { exportGLB } from '@crag/export';
 import { loadRock, standMany, standRock, type Place } from '../src/index';
