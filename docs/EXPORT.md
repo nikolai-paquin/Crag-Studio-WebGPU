@@ -51,7 +51,7 @@ A full build takes seconds (a cliff piece up to 25 s), so a game does not build 
 
 1. **Export once**, on the developer's machine: `npm run build`, then `npm run crag -- export rocks/cliff/basalt-kit/recipe.json -o out/basalt-kit`. That writes one GLB for each piece, with its four levels of detail and their maps, and `kit.json`.
 2. **Ship the GLBs** with the game, as any other asset.
-3. **Load them** with the adapter. It reads Crag's own GLB directly and gives back the same levels of detail; it is handed the file's bytes and fetches nothing itself:
+3. **Load them** with the adapter, into a scene drawn by three's `WebGPURenderer` (the adapter's materials are node materials; `createRenderer()` from `@crag/three` gives a WebGPU renderer, or null where the browser has none). It reads Crag's own GLB directly and gives back the same levels of detail; it is handed the file's bytes and fetches nothing itself:
 
 ```ts
 import { loadRock, standMany } from '@crag/three';

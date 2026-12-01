@@ -68,7 +68,12 @@ const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
   const gz = ['packages/core/dist/index.js', 'packages/three/dist/index.js'].map((f) => gzipSync(readFileSync(join(root, f))).length);
   check((gz[0] + gz[1]) / 1024 <= BUDGET.bundleGzipKB, 'bundle size', `core ${kb(gz[0])} + adapter ${kb(gz[1])} gzipped of ${BUDGET.bundleGzipKB} KB`);
   const three = readFileSync(join(root, 'packages/three/dist/index.js'), 'utf8'), core = readFileSync(join(root, 'packages/core/dist/index.js'), 'utf8');
-  check(/from\s*["']three["']/.test(three) && !/WebGLRenderer\s*=|class WebGLRenderer/.test(three), 'three.js is not bundled into the adapter');
+  // (the adapter draws with WebGPU alone: it takes three from its WebGPU build and its shading language, bundles
+  // none of it, and patches no WebGL shader)
+  const from = [...three.matchAll(/from\s*["']([^"']+)["']/g)].map((m) => m[1]).filter((n) => n.startsWith('three'));
+  check(from.includes('three/webgpu') && !/Renderer\s*=\s*class|class WebGPURenderer|class WebGLRenderer/.test(three), 'three.js is not bundled into the adapter');
+  check(from.every((n) => n === 'three/webgpu' || n === 'three/tsl' || n.startsWith('three/examples/jsm/')), 'the adapter takes three.js from its WebGPU build only', [...new Set(from)].join(' '));
+  check(!/onBeforeCompile|ShaderMaterial|WebGLRenderer|forceWebGL/.test(three), 'the adapter has no WebGL shader code and asks for no WebGL');
   check(!/from\s*["']three/.test(core) && !/\bdocument\.|\bwindow\./.test(core), 'core has no three.js and no DOM');
   check(!/Math\.random\(|Date\.now\(/.test(core), 'core takes no randomness or time from the machine');
 }
@@ -198,9 +203,9 @@ if (shots && chosen.length) {
   let up = false;
   for (let i = 0; i < 80 && !up; i++) { try { up = (await fetch(base)).ok; } catch { await new Promise((r) => setTimeout(r, 250)); } }
   check(up, 'the built studio is served', base);
-  // (the software renderer, so the same picture whatever the machine's graphics card)
+  // (WebGPU on the software renderer, so the same picture whatever the machine's graphics card)
   let browser = null;
-  try { browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); } catch (e) { fail('a browser to draw with', `${String(e).split('\n')[0]} (npx playwright install chromium)`); }
+  try { browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); } catch (e) { fail('a browser to draw with', `${String(e).split('\n')[0]} (npx playwright install chromium)`); }
   if (up && browser) {
     mkdirSync(join(root, 'loop/shots'), { recursive: true });
     mkdirSync(join(root, 'tests/baseline'), { recursive: true });
@@ -218,6 +223,10 @@ if (shots && chosen.length) {
         const stats = await page.evaluate(() => window.cragStudio.stats());
         check(stats.fingerprint === nodePrints[id], `${id}: the browser's worker builds the same bytes as Node`, `${stats.fingerprint} and ${nodePrints[id]}`);
         check(stats.closed.length === 4 && stats.closed.every(Boolean), `${id}: the studio reports four closed levels`);
+        // (the stage's canvas holds a WebGPU context and no other: a canvas gives out one kind only, so asking it
+        // for WebGL 2 gives nothing if WebGPU drew it, and the other way about)
+        const drew = await page.evaluate(() => { const c = document.querySelector('#stage canvas'); return c ? { webgpu: !!c.getContext('webgpu'), webgl: !!c.getContext('webgl2') || !!c.getContext('webgl') } : null; });
+        check(!!drew && drew.webgpu && !drew.webgl, `${id}: drawn with WebGPU, not WebGL`, JSON.stringify(drew));
         const shot = await page.screenshot({ type: 'png' });
         writeFileSync(join(root, 'loop/shots', `${id}.png`), shot);
         taken.push({ id, shot });
@@ -268,6 +277,19 @@ if (shots && chosen.length) {
       await page.waitForFunction(() => window.__ready === true || typeof window.__failed === 'string', null, { timeout: 180000 }).catch(() => {});
       const box = await page.locator('#stage').boundingBox(), wide = await page.evaluate(() => document.documentElement.scrollWidth);
       check(!!box && box.height >= 280 && wide <= 376, 'phone layout: the stage shows and nothing runs off the side', `stage ${Math.round(box?.height ?? 0)} px tall, page ${wide} px wide`);
+      await context.close();
+    }
+    // A browser with no WebGPU: the studio says so, lists its recipes still, and throws nothing (the library gives
+    // null there; it does not fall back to WebGL).
+    {
+      const context = await browser.newContext({ viewport: { width: 900, height: 640 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+      await context.addInitScript(() => { Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true }); });
+      const page = await context.newPage(), errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${base}/?rock=${chosen[0].id}&shot`);
+      await page.waitForFunction(() => window.__ready === true || typeof window.__failed === 'string', null, { timeout: 180000 }).catch(() => {});
+      const got = await page.evaluate(() => ({ canvas: !!document.querySelector('#stage canvas'), notice: document.querySelector('#stage .none')?.textContent ?? '', listed: window.cragStudio?.list?.().length ?? 0, failed: window.__failed ?? null }));
+      check(!got.canvas && /WebGPU/.test(got.notice) && got.listed > 0 && !got.failed && !errors.length, 'without WebGPU: no stage, a notice, the recipes still listed, nothing thrown', JSON.stringify({ ...got, errors: errors.slice(0, 2) }));
       await context.close();
     }
     // A contact sheet of this run's pictures, for the review.

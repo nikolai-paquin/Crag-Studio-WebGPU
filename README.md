@@ -1,8 +1,8 @@
 # Crag
 
-An open-source WebGL generator for rock: boulders, cliff faces, outcrops, cave walls, dripstone, landforms, worked stone and stone ground, built from a small recipe. Every mesh and texture is made in code; nothing is scanned. It sits beside three tools by the same author: Natural Textures (materials), Foliage (plants) and Terrain (land). Terrain says where rock goes; Crag makes the rock that goes there.
+An open-source WebGPU generator for rock: boulders, cliff faces, outcrops, cave walls, dripstone, landforms, worked stone and stone ground, built from a small recipe. Every mesh and texture is made in code; nothing is scanned. It sits beside three tools by the same author: Natural Textures (materials), Foliage (plants) and Terrain (land). Terrain says where rock goes; Crag makes the rock that goes there.
 
-**State: 0.1.0.** A recipe of at most 2 KB goes the whole way: a rock mass cut by beds and joints, broken and weathered, a closed mesh at four levels of detail, baked maps, a GLB. The repository holds 255 recipes in seven kinds and 29 stone grounds, and every one passes the gate. The packages have not been published to npm yet.
+**State: 0.1.0; the three.js adapter is 0.2.0, which draws with WebGPU only** (three's `WebGPURenderer`; there is no WebGL fall-back). A recipe of at most 2 KB goes the whole way: a rock mass cut by beds and joints, broken and weathered, a closed mesh at four levels of detail, baked maps, a GLB. The repository holds 255 recipes in seven kinds and 29 stone grounds, and every one passes the gate. The packages have not been published to npm yet.
 
 ## What it makes
 
@@ -44,7 +44,7 @@ scene.add(many.group);                  // then many.update(camera) once a frame
 | | |
 |---|---|
 | `packages/core` | `@crag/core`: recipe in, closed meshes with levels of detail and baked maps out. Pure TypeScript, no three.js, no DOM. |
-| `packages/three` | `@crag/three`: built rock as three.js meshes, standing, the foot blend, grounds, caustics, and the stage. three.js is a peer dependency. |
+| `packages/three` | `@crag/three`: built rock as three.js meshes, standing, the foot blend, grounds, caustics, and the stage. three.js is a peer dependency, used through its WebGPU renderer (`three/webgpu`). |
 | `packages/export` | `@crag/export`: GLB with levels of detail, PNG and JPEG encoders, and the `crag` command. |
 | `apps/studio` | The editor and test bench. |
 | `rocks/<kind>/<id>/recipe.json` | One folder per rock. |

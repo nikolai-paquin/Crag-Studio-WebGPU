@@ -23,6 +23,8 @@ scene.add(many.group);                         // then many.update(camera) once 
 
 Also here: `standRock` (pieces stood about a land), `createFoot` (the ground faded onto the rock at its foot), `createGroundMaterial` and `createScatter` (stone ground that never repeats), `createColumnField`, `createCaustics` (the sun's moving net under water), `RockObject.setWet`, and `createStage` (a small viewer).
 
-The library honours reduced motion, pauses off screen, caps pixel ratio at 2, makes no network calls, and `createStage` returns null instead of throwing when WebGL is missing.
+It draws with WebGPU only: use three's `WebGPURenderer` (`import * as THREE from 'three/webgpu'`), since its materials are node materials, which three's `WebGLRenderer` does not draw. `createRenderer()` gives such a renderer, or null where the browser has no WebGPU; it never falls back to WebGL. `createStage` is async (`const stage = await createStage(el)`) and gives null in the same case. A scene that adds its own colour or roughness to a piece lays it on with `lay(material, key, { colour, roughness })`.
+
+The library honours reduced motion, pauses off screen, caps pixel ratio at 2, makes no network calls, and returns null instead of throwing when WebGPU is missing.
 
 More in [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/EXPORT.md). MIT.

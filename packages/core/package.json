@@ -6,7 +6,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/nikolai-paquin/Crag-Studio.git", "directory": "packages/core" },
   "homepage": "https://github.com/nikolai-paquin/Crag-Studio#readme",
   "bugs": "https://github.com/nikolai-paquin/Crag-Studio/issues",
-  "keywords": ["rock", "cliff", "boulder", "procedural", "webgl", "three", "gltf", "lod"],
+  "keywords": ["rock", "cliff", "boulder", "procedural", "webgpu", "three", "gltf", "lod"],
   "engines": { "node": ">=20" },
   "publishConfig": { "access": "public" },
   "type": "module",
