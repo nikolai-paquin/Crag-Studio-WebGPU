@@ -65,6 +65,8 @@ cliffs.update(camera);
 
 `standMany()` draws all the copies of one level of detail in one draw call, so a hundred copies of a piece cost four calls (and four more in the shadow pass), not a hundred. Each copy's level is chosen every frame by its distance. Where one level hands over to the next a copy is drawn at both, each keeping the pixels the other leaves out, so nothing swaps. A copy out of sight is not drawn, but one nearer than `always` (80 m) is still drawn into the shadow map, so shadows do not come and go as the eye turns. Its options: `until` (where each level hands over, metres), `band` (how wide a hand-over is), `far` (beyond which nothing is drawn), `always`, and `dress` and `foot` as `standRock()` has them.
 
+**Tens of thousands of copies.** Give `standMany()` the renderer, `standMany(rock, places, { compute: renderer })`, and the graphics card chooses each copy's level in a compute pass, where otherwise the page loops over every copy each frame. The picture, the fades and the shadows are the same. Measured on one boulder at 1200 by 600 on an Apple graphics card (`node loop/gpu1/stand.mjs`): at 1,000 copies a frame took 0.51 ms against 0.70 ms; at 10,000, 0.91 ms against 1.92 ms; at 100,000, 1.80 ms against 8.18 ms, the page's own share of that falling from 4.77 ms to 0.17 ms. Under about a thousand copies there is little in it. `drawn()` is then read back from the card now and then, so it is a few frames old.
+
 `standRock()` takes a loaded rock too. It makes one object for every copy, which suits a few pieces looked at closely.
 
 The line bench (`apps/bench/line.html`, measured by `node scripts/line.mjs <folder>`) stands a hundred basalt walls this way from pre-built files and prints what each way of drawing costs.

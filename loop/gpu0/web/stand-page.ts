@@ -20,6 +20,8 @@ try {
   scene.background = new T.Color('#b4c6d6');
   scene.add(new T.HemisphereLight('#dbe8f5', '#6b5d4c', 1.0));
   const sun = new T.DirectionalLight('#fff2dc', 3.0); sun.position.set(-30, 40, 20); scene.add(sun);
+  // (&shadow: the sun casts shadows, to see that copies stood either way cast the same ones)
+  if (q.has('shadow')) { renderer.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05; }
   let before = () => {};
   if (what === 'foot') {
     // (a land 30 m across that rises to the east: its height grid, and a mesh of it)
@@ -35,16 +37,22 @@ try {
     scene.add(A.standRock(rock, places, undefined, foot));
     camera.position.set(0.5, 3.2, 9); camera.lookAt(0.3, 0.4, 0);
   } else {
-    const places = Array.from({ length: 40 }, (_, i) => ({ x: (i % 2 ? 1.6 : -1.6) + 0.25 * i, y: 0, z: -i * 2.6, turn: i * 1.3, scale: [1, 1, 1] }));
-    const many = A.standMany(rock, places);
+    const places: any[] = Array.from({ length: 40 }, (_, i) => ({ x: (i % 2 ? 1.6 : -1.6) + 0.25 * i, y: 0, z: -i * 2.6, turn: i * 1.3, scale: [1, 1, 1] }));
+    // (&card: the choosing done on the graphics card, M3; &n= more copies, on a grid, for timing)
+    const count = Number(q.get('n') ?? 0), side = Math.ceil(Math.sqrt(count));
+    if (count) { places.length = 0; for (let i = 0; i < count; i++) places.push({ x: ((i % side) - side / 2) * 6 + (i * 7919 % 100) / 40, y: 0, z: -(((i / side) | 0)) * 6 - (i * 104729 % 100) / 40, turn: i * 1.3, scale: [1, 1, 1] }); }
+    const many = A.standMany(rock, places, q.has('card') ? { compute: renderer } : {});
     scene.add(many.group);
     scene.add(new T.Mesh(new T.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new (mode === 'gl' ? GL.MeshStandardMaterial : GPU.MeshStandardNodeMaterial)({ color: '#8d877a', roughness: 1 })));
+    scene.children[scene.children.length - 1].receiveShadow = true;
     camera.position.set(0, 2.2, 7); camera.lookAt(3, 0.6, -30);
     before = () => many.update(camera);
     w.drawn = () => many.drawn();
   }
   const draw = () => { before(); renderer.render(scene, camera); };
   draw(); await new Promise((r) => setTimeout(r, 400)); draw();
-  w.trial = { shot: () => { draw(); return canvas.toDataURL('image/png'); } };
+  const done = () => (mode === 'gl' ? Promise.resolve() : now.finished(renderer));
+  w.trial = { shot: () => { draw(); return canvas.toDataURL('image/png'); },
+    frames: async () => { let page = 0; for (let i = 0; i < 25; i++) { draw(); await done(); } const t = performance.now(); for (let i = 0; i < 60; i++) { camera.position.x = i * 0.02; const t0 = performance.now(); draw(); page += performance.now() - t0; await done(); } camera.position.x = 0; return { page: page / 60, whole: (performance.now() - t) / 60 }; } };
   w.__ready = true;
 } catch (e) { w.__failed = String((e as any)?.stack ?? e); }

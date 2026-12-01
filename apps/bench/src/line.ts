@@ -8,6 +8,7 @@
 // The files (git-ignored) come from:  npm run build && npm run crag -- export rocks/cliff/basalt-kit/recipe.json -o out/basalt-kit
 //
 // Address (line.html): ?mode=objects|instanced which to show (default instanced), &copies= how many (default 100),
+// &card to have the graphics card choose each copy's level (standMany's `compute`) and not the page,
 // &walk=0 to stand still, &shot to hold still, measure both ways and set window.__ready. Keys: 1 objects,
 // 2 instanced, space to stop or start walking, b to measure again, c a column field behind the line (the cheap far
 // form, in the built rock's average colour), h the first pieces' collision hulls. Scripts drive it through window.cragLine.
@@ -67,7 +68,7 @@ async function main() {
     objects = []; many = [];
     mode = next;
     if (mode === 'objects') { objects = rocks.map((r, i) => standRock(r, places[i])); scene.add(...objects); }
-    else { many = rocks.map((r, i) => standMany(r, places[i])); scene.add(...many.map((m) => m.group)); }
+    else { many = rocks.map((r, i) => standMany(r, places[i], params.has('card') ? { compute: renderer } : {})); scene.add(...many.map((m) => m.group)); }
   };
 
   // The column field: the cheap form of the same rock, standing in a band behind the built pieces for the line's
