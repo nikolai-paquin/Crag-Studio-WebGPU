@@ -11,7 +11,7 @@
 // canvas with its transparency kept.
 // With nothing asked for there is no pipeline at all: the stage draws straight to the canvas as it always did.
 import * as THREE from 'three/webgpu';
-import { Fn, diffuseColor, float, mrt, normalViewGeometry, output, pass, roughness, varying, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, diffuseColor, float, mrt, normalViewGeometry, output, pass, roughness, varying, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { ssgi } from 'three/examples/jsm/tsl/display/SSGINode.js';
 import { traa } from 'three/examples/jsm/tsl/display/TRAANode.js';
 import { ssr } from 'three/examples/jsm/tsl/display/SSRNode.js';
@@ -64,28 +64,32 @@ export function createEffects(renderer: THREE.WebGPURenderer, scene: THREE.Scene
   // part of a rock; they are not lit surfaces, so they are written as having no colour to bounce and as fully rough.
   // The normals are the mesh's own, not those bent by the normal map: a ray thrown from a bent normal dips under
   // the flat surface it left and takes that for a hit, which showed as a grey veil over wet rock on the trial page)
-  const lit = (yes: N, no: N): N => Fn((builder: N) => (builder.material?.isMeshStandardMaterial ? yes : no))();
+  // (the stage's floor for bounce, BOUNCE_FLOOR, is a lit surface that is seen by the effects and not by the eye:
+  // it throws light and is not itself given any, so it too is written as having no colour to bounce)
+  const lit = (yes: N, no: N): N => Fn((builder: N) => (builder.material?.isMeshStandardMaterial && !builder.material.userData?.[BOUNCE_FLOOR] ? yes : no))();
   const targets: Record<string, N> = { output };
-  if (on.bounce || on.reflections) targets.normal = normalViewGeometry;
-  if (on.bounce) targets.diffuse = lit(diffuseColor, vec4(0));
-  if (on.reflections) targets.gloss = lit(vec4(roughness, 0, 0, 1), vec4(1));
+  // (a graphics card takes 32 bytes a pixel across such pictures unless asked for more, which is four of them at
+  // eight bytes each, the picture itself being one. So what the effects need is packed into the other three, each
+  // thing where the effect that reads it looks: the normal with the roughness in its fourth place; the lit scene
+  // with the blue of the surface's own colour in its fourth place; how far the pixel moved, in the first two
+  // places, with the red and green of the surface's colour in the other two)
+  const own: N = lit(diffuseColor.rgb, vec3(0));
+  if (on.bounce || on.reflections) targets.normal = vec4(normalViewGeometry, lit(roughness, float(1)));
+  // (the lit scene as the bounce is to see it: the same as the picture itself, except that it also holds the floor
+  // for bounce, which leaves the picture itself untouched. These extra pictures are written without blending, so
+  // whatever is drawn last at a pixel is what they hold: the floor, drawn after the pool of light and the shadow)
+  if (on.bounce) targets.seen = vec4(output.rgb, own.b);
   // (how far each pixel moved is worked out at the vertices and carried across the triangle as one value. Left to
   // itself three carries two positions and works it out per pixel, and with the rock's own, and the ground cut's
   // clipping plane, that is one more than the 16 values a vertex may hand on: the rock was then not drawn at all)
-  if (on.smooth) targets.velocity = varying(velocity);
+  if (on.smooth || on.bounce) targets.velocity = vec4((on.smooth ? varying(velocity) : vec2(0)) as N, (on.bounce ? own.rg : vec2(0)) as N);
   scenePass.setMRT(mrt(targets));
   const colour: N = scenePass.getTextureNode('output'), depth: N = scenePass.getTextureNode('depth');
-  // (a graphics card takes 32 bytes a pixel across such pictures unless asked for more, and five of three's usual
-  // half-float ones are 40: the surface's colour is kept in a byte a channel, its roughness in one byte, and the
-  // movement in two half-floats, which is all each needs)
-  if (targets.diffuse) scenePass.getTexture('diffuse').type = THREE.UnsignedByteType;
-  if (targets.gloss) { const t = scenePass.getTexture('gloss'); t.type = THREE.UnsignedByteType; t.format = THREE.RedFormat; }
-  if (targets.velocity) scenePass.getTexture('velocity').format = THREE.RGFormat;
   const normal: N = targets.normal ? scenePass.getTextureNode('normal') : null;
 
   let out: N = colour, gi: N = null, mirror: N = null, resolve: N = null, clean: N = null;
   if (on.bounce) {
-    gi = ssgi(colour, depth, normal, camera);
+    gi = ssgi(scenePass.getTextureNode('seen'), depth, normal, camera);
     let light: N = gi.getGINode();
     if (!on.smooth) {
       // (three's bounce is grainy by design and leans on the frames laid over each other to even it out; without
@@ -96,10 +100,10 @@ export function createEffects(renderer: THREE.WebGPURenderer, scene: THREE.Scene
     }
     // (only the light is used, not the darkening of corners three works out with it: the baked maps already hold
     // each rock's own occlusion, and ambient occlusion by itself was tried on this stage before and taken out)
-    out = vec4(out.rgb.add(scenePass.getTextureNode('diffuse').rgb.mul(light.rgb).mul(BOUNCE)), out.a);
+    out = vec4(out.rgb.add(vec3(scenePass.getTextureNode('velocity').ba, scenePass.getTextureNode('seen').a).mul(light.rgb).mul(BOUNCE)), out.a);
   }
   if (on.reflections) {
-    const rough: N = scenePass.getTextureNode('gloss').r;
+    const rough: N = scenePass.getTextureNode('normal').a;
     // (how much of a mirror a surface is: none at roughness 0.5 and above, rising as it gets glossier. three's
     // node calls this input metalness; it is used as the strength of the reflection and nothing else)
     const shine: N = float(0.5).sub(rough).div(0.3).clamp(0, 1).mul(SHINE);
@@ -144,6 +148,10 @@ export function createEffects(renderer: THREE.WebGPURenderer, scene: THREE.Scene
     dispose() { pipeline.dispose(); gi?.dispose(); mirror?.dispose(); resolve?.dispose(); clean?.dispose(); scenePass.dispose(); },
   };
 }
+
+/** The key under which a material's `userData` says it is the stage's floor for bounce: a lit surface drawn into
+ * the pictures the effects read (with its depth) while leaving the picture on the canvas as it was. */
+export const BOUNCE_FLOOR = 'cragBounceFloor';
 
 // How strongly the bounced light is added (three's node already multiplies it by its own `giIntensity`), and the
 // most a wet surface mirrors, looking along it. Both set by looking at the trial pictures (loop/gpu2/effects.mjs).

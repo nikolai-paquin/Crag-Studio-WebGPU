@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { createCaustics, type Caustics } from './caustics';
 import { createRenderer } from './renderer';
-import { anyEffect, createEffects, effectsOf, type EffectPipeline, type Effects } from './effects';
+import { anyEffect, BOUNCE_FLOOR, createEffects, effectsOf, type EffectPipeline, type Effects } from './effects';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { damp, clamp } from './ease';
 import { motionOff, onMotionChange } from './prefs';
@@ -81,6 +81,7 @@ const RIGS: Record<Lighting, Rig> = {
 };
 
 const FOV = 26;
+const FLOOR = 0x5c5348; // the colour of the floor that bounce light comes off (seen only by the bounce)
 const IDLE = 1.8; // seconds after letting go before it turns on by itself
 const TURN = 0.18; // radians a second, turning on its own
 const FILL = 0.7; // the rock stands about this share of the stage's height
@@ -142,6 +143,18 @@ export async function createStage(container: HTMLElement, options: StageOptions 
   floor.renderOrder = 2;
   floor.position.y = 0.0002;
   scene.add(pool, floor);
+  // A real, lit floor for the bounce light (effects.ts), there only while bounce is on: it takes the rig's light and
+  // the rock's shadow like any surface and is drawn, with its depth, into the pictures the bounce reads, so that
+  // light comes back up off it on to the rock's lower faces. On the canvas it changes nothing (its blend keeps what
+  // is there): the stage's floor to the eye is still the page behind, the pool of light and the shadow.
+  // Its colour is a dark warm grey, FLOOR, about a tenth of the light thrown back.
+  const bounceFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: FLOOR, roughness: 1, metalness: 0, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: true }));
+  bounceFloor.material.userData[BOUNCE_FLOOR] = true;
+  bounceFloor.receiveShadow = true; bounceFloor.renderOrder = 3; bounceFloor.position.y = 0.0003; bounceFloor.visible = false;
+  scene.add(bounceFloor);
+  // (shown while bounce is on, except under water, where the sand bed is the floor)
+  let bouncing = false, drowned = false;
+  const showBounceFloor = () => { bounceFloor.visible = bouncing && !drowned; };
 
   // The specimen hangs in a pivot on the floor, so it turns about its own middle. (The pivot is a clipping group:
   // the ground cut, when asked for, is its plane, and cuts the specimen alone.)
@@ -170,7 +183,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
       // (the light's pool and the water's waves are sized to the rock, so a pebble and a sea stack are both netted)
       if (on) { const k = (5 * s) / 40; caustics.light.scale.setScalar(1); caustics.light.angle = Math.atan(1 / 6); caustics.update(clock / k ** 0.5, 0, 0, 0, k); }
     }
-    bed.visible = on; bed.scale.setScalar(14 * s); floor.visible = !on;
+    bed.visible = on; bed.scale.setScalar(14 * s); floor.visible = !on; drowned = on; showBounceFloor();
     // (0.12: the haze is mixed in before the tone mapping here, where WebGL mixed it in after, at 0.09; this is the
     // strength that gives the same picture)
     scene.fog = on ? new THREE.FogExp2(WATER, 0.12 / s) : null;
@@ -204,6 +217,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
     middle = tall / 2;
     pool.scale.setScalar(Math.max(tall, reach) * 5.2);
     floor.scale.setScalar(Math.max(tall, reach) * 8);
+    bounceFloor.scale.setScalar(Math.max(tall, reach) * 8);
     light();
     fx?.setScale(Math.max(tall, reach));
   };
@@ -277,6 +291,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
   const setEffects = (e: Effects | undefined) => {
     fx?.dispose();
     fx = anyEffect(e) ? createEffects(renderer, scene, camera, e!) : null;
+    bouncing = !!fx?.effects.bounce; showBounceFloor();
     fx?.setScale(Math.max(tall, reach));
     dirty = true;
   };
