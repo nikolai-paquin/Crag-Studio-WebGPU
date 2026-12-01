@@ -469,3 +469,5 @@ Where the loop and the owner talk. The loop writes under "For the owner"; the ow
 ## Handled
 
 ## Parked
+
+- 2026-12-02 · WebGPU port, M1 to M3 and the shared bake (branch `loop/gpu1`, on from `main` 0339bd0). Everything that draws is on three's WebGPURenderer with node materials; no WebGL fall-back (owner's decision, 2026-12-01). The whole note, with what to look at, what was tried and dropped, the measured options for denser models, and the decisions taken while the owner was away, is `loop/gpu1/REVIEW.md`; the trials before it are `loop/gpu0/REPORT.md`.
