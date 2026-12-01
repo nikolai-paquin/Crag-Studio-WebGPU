@@ -14,5 +14,5 @@ export default defineConfig({
   test: { include: ['packages/*/test/**/*.test.{ts,mjs}', 'apps/*/test/**/*.test.ts', 'scripts/test/**/*.test.mjs'], environment: 'node',
     // (a full build bakes maps: the default five seconds is passed when the machine is busy. The allowance is for the
     // harness; how long a rock takes to build has a check of its own in the gate)
-    testTimeout: 60000 },
+    testTimeout: 300000 },
 });

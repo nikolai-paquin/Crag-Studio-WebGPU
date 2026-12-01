@@ -8,7 +8,7 @@
 // export them beforehand (`crag ground`, `crag export`).
 //
 // Address (ground.html): ?scene=<id> (default dry-riverbed), &walk=0 to stand still, &shot to hold still and set
-// window.__ready. Keys: 1 to 5 the grounds, g the stones on and off, space to stop or start walking, b to measure
+// window.__ready, &card to have the graphics card choose the stones (createScatter()'s `compute`; the page does by default). Keys: 1 to 5 the grounds, g the stones on and off, space to stop or start walking, b to measure
 // again. Scripts drive it through window.cragGround.
 import * as THREE from 'three/webgpu';
 import { build, buildGround, dress, kitOf, normalise, type GroundOptions, type Recipe, type Rock } from '@crag/core';
@@ -77,7 +77,7 @@ const stonesFor = (r: Recipe) => { const key = JSON.stringify(r); let got = buil
 // The kinds of rock a ground's stones can be put in: every boulder that is one stone of one kind of rock.
 const ROCKS = Object.values(files).filter((r) => r.kind === 'boulder' && !(r.form?.variants && r.form.variants > 1)).map((r) => ({ id: r.id, name: r.name.replace(/ (boulder|block|slab|piece)$/i, '') })).sort((a, b) => a.name.localeCompare(b.name));
 
-const params = new URLSearchParams(location.search), shot = params.has('shot');
+const params = new URLSearchParams(location.search), shot = params.has('shot'), onCard = params.has('card');
 const note = document.getElementById('note')!, holder = document.getElementById('stage')!;
 
 /** CRC-32 as the ZIP format wants it (PKWARE, APPNOTE.TXT, section 4.4.7; the reflected polynomial 0xEDB88320). */
@@ -128,7 +128,7 @@ async function main() {
   const hemi = new THREE.HemisphereLight('#dbe8f5', '#6b5d4c', 1.0);
   scene.add(hemi);
   // (under water: the caustics' light, which is moved with the eye; added only for a ground that is `deep`)
-  const caustics = createCaustics({ size: 320, across: 56, wave: 1.5, strength: 2.6 });
+  const caustics = createCaustics({ across: 56, wave: 1.5, strength: 2.6 });
   scene.add(caustics.light, caustics.light.target); caustics.light.visible = false;
   const sun = new THREE.DirectionalLight('#fff2dc', 3.0);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -160,7 +160,7 @@ async function main() {
     land = new THREE.Mesh(g, material.material); land.receiveShadow = true; scene.add(land);
     if (current.water !== undefined) { water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#2f6f7a', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.82 })); water.position.y = current.water; scene.add(water); }
     let kinds = 0;
-    for (const s of current.scatter) { const rocks = stonesFor(s.stones()); kinds += rocks.length; const sc = createScatter(rocks, { ground: current.height, ...s.options, ...(current.water !== undefined ? { mask: (x: number, z: number) => (current.height(x, z) > current.water! + 0.05 ? 1 : 0) } : {}) }); scatters.push(sc); scene.add(sc.group); sc.group.visible = stonesOn; }
+    for (const s of current.scatter) { const rocks = stonesFor(s.stones()); kinds += rocks.length; const sc = createScatter(rocks, { ground: current.height, ...s.options, ...(onCard ? { compute: renderer } : {}), ...(current.water !== undefined ? { mask: (x: number, z: number) => (current.height(x, z) > current.water! + 0.05 ? 1 : 0) } : {}) }); scatters.push(sc); scene.add(sc.group); sc.group.visible = stonesOn; }
     facts = { bakeMs: baked.ms, buildMs: performance.now() - t1, stones: ground.stones, span: ground.span, size: ground.size, kinds };
     // (under water nothing is seen far off: the haze is the water's colour and closes in within a few tens of metres,
     // sooner the deeper it is; the light is blue-green and comes mostly from the caustics)
@@ -333,7 +333,10 @@ async function main() {
   frame();
   (window as unknown as Record<string, unknown>).cragGround = { bench, results: () => results, scene: (name: string) => pick(name), grounds: () => grounds.map((g) => ({ id: g.id, name: g.name })),
     /** The ground on show as edited, and changing one of its numbers by its place in the file ('bake.most', 'material.depth', 'scatter.0.options.density'). */
-    ground: () => structuredClone(edited), set: (path: string, value: number | string) => { const keys = path.split('.'); let at = edited as unknown as Record<string, unknown>; for (const k of keys.slice(0, -1)) at = (at[k] ??= {}) as Record<string, unknown>; at[keys[keys.length - 1]] = value; clearTimeout(pending); show(true); results = []; frame(); report(); panel(); }, save, exportZip, stones: (on: boolean) => { stonesOn = on; for (const s of scatters) s.group.visible = on; frame(); }, at: (z: number) => { along = z; frame(); }, screenshot: () => { frame(); return canvas.toDataURL('image/png'); }, facts: () => facts };
+    ground: () => structuredClone(edited), set: (path: string, value: number | string) => { const keys = path.split('.'); let at = edited as unknown as Record<string, unknown>; for (const k of keys.slice(0, -1)) at = (at[k] ??= {}) as Record<string, unknown>; at[keys[keys.length - 1]] = value; clearTimeout(pending); show(true); results = []; frame(); report(); panel(); }, save, exportZip,
+    /** How many stones stand now, and the page's own time, milliseconds, for standing them once as the eye walks on by `step` metres a time (no drawing). */
+    stood: () => scatters.reduce((n, s) => n + s.stones(), 0), stand: async (n = 200, step = 0.15) => { const from = along, t = performance.now(); for (let i = 0; i < n; i++) { along += step; place(); for (const s of scatters) s.update(camera); } const ms = (performance.now() - t) / n; await finished(renderer); along = from; frame(); return ms; },
+    stones: (on: boolean) => { stonesOn = on; for (const s of scatters) s.group.visible = on; frame(); }, at: (z: number) => { along = z; frame(); }, screenshot: () => { frame(); return canvas.toDataURL('image/png'); }, facts: () => facts };
   await measuring;
   (window as unknown as { __ready: boolean }).__ready = true;
   if (!shot) requestAnimationFrame(tick);

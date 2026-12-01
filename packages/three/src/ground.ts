@@ -13,7 +13,7 @@
 // and over the last third of its distance a stone thins away pixel by pixel where it stands (the dithered fade
 // standMany() uses), so nothing is large when it goes and nothing moves as it goes.
 import * as THREE from 'three/webgpu';
-import { Break, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, length, Loop, max, mix, normalize, normalMap, normalWorldGeometry, positionWorld, pow, select, sin, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { atomicAdd, atomicStore, Break, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, instanceIndex, length, Loop, mat4, max, mix, normalize, normalMap, normalWorldGeometry, positionWorld, pow, select, sin, smoothstep, storage, texture, uint, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { N } from './layers';
 import type { Ground, Rock } from '@crag/core';
 import type { LoadedRock } from './load';
@@ -172,6 +172,15 @@ export interface ScatterOptions {
   /** Whether the stones cast shadows (default false: at this size the baked ground's own shading does the work). */
   shadows?: boolean;
   seed?: number;
+  /** The renderer that draws the scene. With it, the work done for each stone whenever the eye moves is done on
+   * the graphics card and not by the page: a compute pass measures every stone that might be drawn against the
+   * eye, lets go those beyond their own distance, picks each one's level and its fade, and writes each level's
+   * list and how many it holds straight into that level's draw (as standMany() does with its own `compute`). The
+   * same stones stand in the same places at the same levels. Three things differ: stones() and triangles() are
+   * read back from the card, so they are a few frames old; every kind's two levels are drawn even when one holds
+   * no stones (a draw of none); and the list of stones that might be drawn is still made by the page, each time
+   * the eye has gone a cell's width, since `ground`, `mask` and `size` are the caller's own functions. */
+  compute?: THREE.WebGPURenderer;
 }
 
 export interface Scatter {
@@ -179,7 +188,8 @@ export interface Scatter {
   readonly group: THREE.Group;
   /** Stands the stones round a camera. Call once a frame before drawing; it does its work only when the eye has moved. */
   update(camera: THREE.Camera): void;
-  /** How many stones were stood at the last update, and their triangles. */
+  /** How many stones were stood at the last update, and their triangles. (With `compute` the numbers are read back
+   * from the graphics card after each update that moved the stones, so they arrive a few frames late.) */
   stones(): number; triangles(): number;
   dispose(): void;
 }
@@ -198,19 +208,31 @@ export function createScatter(stones: readonly (Rock | LoadedRock)[], options: S
   const ground = options.ground ?? (() => 0), mask = options.mask, sizeAt = options.size;
   const group = new THREE.Group();
   group.name = 'scatter';
-  const kinds = stones.map((rock) => {
+  // Where the graphics card does the choosing (`compute`): every draw's arguments in one buffer, five numbers for
+  // each kind's each level (how many indices, how many stones, which the pass counts up, and three noughts).
+  const card = options.compute ?? null, K = stones.length;
+  const args = card ? new THREE.IndirectStorageBufferAttribute(new Uint32Array(K * 2 * 5), 5) : null;
+  const kinds = stones.map((rock, k) => {
     const { levels, owned } = levelsOf(rock), b = rock.pieces[0].bounds, tall = b.max[1], wide = Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]);
     const meshes = [0, 1].map((slot) => {
       const l = levels[Math.min(levels.length - 1, want[slot])];
       // (each stone fades out by leaving out a share of its pixels, as standMany()'s copies do: the share is its own)
       fading(l.material);
-      const geometry = l.geometry.clone(), fade = new THREE.InstancedBufferAttribute(new Float32Array(most).fill(2), 1);
-      geometry.setAttribute('aFade', fade);
+      const geometry = l.geometry.clone(), fade = new THREE.InstancedBufferAttribute(new Float32Array(card ? 0 : most).fill(2), 1);
       const mesh = new THREE.InstancedMesh(geometry, l.material, most);
-      mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = options.shadows ?? false; mesh.receiveShadow = true;
+      let placed: THREE.StorageInstancedBufferAttribute | null = null;
+      if (args) {
+        // (the stones' matrices are a buffer the pass fills, each one's fade in its matrix's last number, as
+        // standMany() keeps it; how many are drawn is the draw's own argument)
+        placed = new THREE.StorageInstancedBufferAttribute(new Float32Array(most * 16), 16);
+        mesh.instanceMatrix.dispose(); mesh.instanceMatrix = placed; mesh.userData.cragFadeInMatrix = true;
+        (args.array as Uint32Array)[(k * 2 + slot) * 5] = geometry.getIndex()?.count ?? geometry.getAttribute('position').count;
+        geometry.setIndirect(args, (k * 2 + slot) * 20);
+      } else { geometry.setAttribute('aFade', fade); mesh.count = 0; }
+      mesh.frustumCulled = false; mesh.castShadow = options.shadows ?? false; mesh.receiveShadow = true;
       mesh.name = `${rock.id}-scatter-${slot}`;
       group.add(mesh);
-      return { mesh, fade, triangles: (l.geometry.getIndex()?.count ?? l.geometry.getAttribute('position').count) / 3 };
+      return { mesh, fade, placed, triangles: (l.geometry.getIndex()?.count ?? l.geometry.getAttribute('position').count) / 3 };
     });
     return { meshes, tall, wide, owned };
   });
@@ -248,14 +270,53 @@ export function createScatter(stones: readonly (Rock | LoadedRock)[], options: S
     });
     cand = Float32Array.from(out); candidates = out.length / 8; madeX = ex; madeZ = ez;
   };
+  // The choosing on the graphics card. The stones that might be drawn are handed over as they are made (two sets of
+  // four numbers each); what update() does below for each of them on the page is done here by a compute pass. A
+  // pass may write to eight buffers at most and each kind of stone has two lists, so there is a pass for each kind,
+  // which takes its own stones from the one list and leaves the rest.
+  const chosen = card && args ? (() => {
+    const list = new THREE.StorageInstancedBufferAttribute(new Float32Array(most * 8), 4), listNode: N = storage(list, 'vec4', most * 2);
+    const counted: N = storage(args, 'uint', K * 2 * 5).toAtomic(), eyeNode: N = uniform(new THREE.Vector3()), held: N = uniform(0);
+    const reset = (Fn(() => { atomicStore(counted.element(instanceIndex.mul(5).add(1)), uint(0)); }) as N)().compute(K * 2);
+    const passes = kinds.map((kind, k) => {
+      const lists = kind.meshes.map((l) => storage(l.placed!, 'mat4', most) as N);
+      return (Fn(() => {
+        If(instanceIndex.lessThan(held), () => {
+          const a: N = listNode.element(instanceIndex.mul(2)), b: N = listNode.element(instanceIndex.mul(2).add(1));
+          If(b.z.equal(k), () => {
+            const d: N = length(a.xz.sub(eyeNode.xz)), far: N = b.w;
+            If(d.lessThan(far), () => {
+              // (the fade over the outer third of the stone's own distance, as on the page: 2 is whole)
+              const through: N = far.sub(d).div(far.mul(0.35)), fade: N = select(through.greaterThanEqual(1), float(2), through), s: N = a.w, cs: N = b.x.mul(s), sn: N = b.y.mul(s);
+              const put = (slot: number) => { const at: N = atomicAdd(counted.element((k * 2 + slot) * 5 + 1), uint(1)); lists[slot].element(at).assign(mat4(vec4(cs, 0, sn.negate(), 0), vec4(0, s, 0, 0), vec4(sn, 0, cs, 0), vec4(a.xyz, fade))); };
+              If(d.lessThan(s.mul(near * kind.wide)), () => { put(0); }).Else(() => { put(1); });
+            });
+          });
+        });
+      }) as N)().compute(most);
+    });
+    let asked = false, again = false;
+    // (how many each level drew is read back after the pass, for stones() and triangles())
+    const count = () => {
+      if (asked) { again = true; return; }
+      asked = true;
+      card.getArrayBufferAsync(args).then((buffer) => { const got = new Uint32Array(buffer); stood = 0; drawnTriangles = 0; kinds.forEach((kind, k) => kind.meshes.forEach((l, slot) => { const n = got[(k * 2 + slot) * 5 + 1]; stood += n; drawnTriangles += n * l.triangles; })); }, () => {}).finally(() => { asked = false; if (again) { again = false; count(); } });
+    };
+    return {
+      made() { (list.array as Float32Array).set(cand); list.needsUpdate = true; held.value = candidates; },
+      choose(x: number, z: number) { eyeNode.value.set(x, 0, z); card.compute([reset, ...passes]); count(); },
+      dispose() { list.dispose?.(); args.dispose?.(); },
+    };
+  })() : null;
   return {
     group,
     update(camera) {
       group.updateWorldMatrix(true, false); camera.updateWorldMatrix(true, false);
       eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal.copy(group.matrixWorld).invert());
-      if (Math.abs(eye.x - madeX) > step || Math.abs(eye.z - madeZ) > step) make(eye.x, eye.z);
+      if (Math.abs(eye.x - madeX) > step || Math.abs(eye.z - madeZ) > step) { make(eye.x, eye.z); chosen?.made(); }
       else if (Math.abs(eye.x - lastX) < 0.05 && Math.abs(eye.z - lastZ) < 0.05) return;
       lastX = eye.x; lastZ = eye.z;
+      if (chosen) { chosen.choose(eye.x, eye.z); return; }
       const counts = kinds.map(() => [0, 0]);
       for (let c = 0; c < candidates; c++) {
         const o = c * 8, dx = cand[o] - eye.x, dz = cand[o + 2] - eye.z, d = Math.sqrt(dx * dx + dz * dz), far = cand[o + 7];
@@ -272,6 +333,6 @@ export function createScatter(stones: readonly (Rock | LoadedRock)[], options: S
       kinds.forEach((kind, k) => kind.meshes.forEach((l, slot) => { l.mesh.count = counts[k][slot]; l.mesh.visible = counts[k][slot] > 0; l.mesh.instanceMatrix.needsUpdate = true; l.fade.needsUpdate = true; stood += counts[k][slot]; drawnTriangles += counts[k][slot] * l.triangles; }));
     },
     stones: () => stood, triangles: () => drawnTriangles,
-    dispose() { for (const kind of kinds) { for (const l of kind.meshes) { l.mesh.geometry.dispose(); l.mesh.dispose(); } kind.owned(); } group.removeFromParent(); },
+    dispose() { for (const kind of kinds) { for (const l of kind.meshes) { l.mesh.geometry.dispose(); l.mesh.dispose(); } kind.owned(); } chosen?.dispose(); group.removeFromParent(); },
   };
 }

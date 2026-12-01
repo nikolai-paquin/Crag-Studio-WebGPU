@@ -30,17 +30,17 @@ describe('crag plinth', () => {
     // (the rock stands forward of the wall's face, front and back)
     expect(b.max[2]).toBeGreaterThan(r.form.depth / 2 + 0.1);
     expect(b.min[2]).toBeLessThan(-r.form.depth / 2 - 0.1);
-  }, 120000);
+  }, 480000);
   it('gives the same bytes twice, and changes with how high the rock stands', () => {
     const r = read('crag-plinth'), a = build(r, { quality: 'preview' }), lower = build({ ...r, form: { ...r.form, rock: 0.8 } }, { quality: 'preview' });
     expect(fingerprint(a)).toBe(fingerprint(build(r, { quality: 'preview' })));
     expect(fingerprint(lower)).not.toBe(fingerprint(a));
     expect(closed(lower.pieces[0].levels[0]).ok).toBe(true);
-  }, 60000);
+  }, 240000);
   it('leaves the plain plinth and a plain wall as they were', () => {
     // (recorded by the gate before the crag plinth was added: tests/fingerprints.json)
     expect(fingerprint(build(read('bedrock-plinth')))).toBe('7ab327ffa915cd88');
     const wall: Recipe = { ...defaults('masonry'), id: 'm-wall', name: 'wall', seed: 3, form: { ...defaults('masonry').form, shape: 'wall', width: 3, height: 2.4, depth: 0.9, bury: 0.2 } };
     expect(fingerprint(build(wall))).toBe('11d9e0150fce5610');
-  }, 120000);
+  }, 480000);
 });

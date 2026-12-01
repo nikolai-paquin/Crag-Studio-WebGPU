@@ -18,5 +18,5 @@ describe('the kit file', () => {
     expect(file.pieces[0].ports!.length).toBe(1);
     // (and it is plain data: it survives being written and read)
     expect(JSON.parse(JSON.stringify(file))).toEqual(file);
-  }, 120000);
+  }, 480000);
 });

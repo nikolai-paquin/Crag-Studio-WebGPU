@@ -188,7 +188,7 @@ describe('kinds of rock', () => {
     expect(validate({ ...cliff, weather: { ...cliff.weather, solution: 2 } })[0]).toMatch(/weather.solution/);
     expect(validate({ ...cliff, fabric: { ...cliff.fabric, dip: 80 } })).toEqual([]);
     expect(validate({ ...boulder, form: { ...boulder.form, width: 0.05, height: 0.05, depth: 0.05 } })).toEqual([]);
-  }, 240000);
+  }, 960000);
   it('cuts runnels and widened joints into dissolved rock only in the maps, never the mesh of a preview', () => {
     const wet = { ...cliff, weather: { ...cliff.weather, solution: 1 } } as Recipe;
     // (a preview has no maps: the runnels are finer than its mesh, so only the widened joints may move it)
@@ -208,11 +208,11 @@ describe('an outcrop', () => {
     expect(fingerprint(build(tor))).toBe(fingerprint(rock));
     // (rooted: it reaches below its ground line by at least its `bury`)
     expect(rock.pieces[0].bounds.min[1]).toBeLessThanOrEqual(-tor.form.bury);
-  }, 120000);
+  }, 480000);
   it('narrows toward its top by its taper: a straight-sided stack is wider up there than a strongly tapered one', () => {
     const half = 0.5 * tor.form.height;
     expect(spanAbove({ ...tor, form: { ...tor.form, taper: 0 }, break: { ...tor.break, loss: 0 } }, half)).toBeGreaterThan(spanAbove({ ...tor, form: { ...tor.form, taper: 0.9 }, break: { ...tor.break, loss: 0 } }, half) + 1);
-  }, 120000);
+  }, 480000);
   it('weathers its blocks into rounded stones: far fewer flat faces than the same blocks left plain; without corestones nothing changes', () => {
     const flat = (r: Recipe) => { const rock = build(r, { quality: 'preview' }); return flatShare(rock.pieces[0].levels[0], rock.facts.planes); };
     const none = { ...tor, weather: { ...tor.weather, corestone: 0 } }, some = { ...tor, weather: { ...tor.weather, corestone: 1 } };
@@ -224,7 +224,7 @@ describe('an outcrop', () => {
     expect(fingerprint(build({ ...boulder, weather: { ...boulder.weather, corestone: 0.8 } }, { quality: 'preview' }))).not.toBe(fingerprint(build(boulder, { quality: 'preview' })));
     expect(validate({ ...tor, weather: { ...tor.weather, corestone: 2 } })[0]).toMatch(/weather.corestone/);
     expect(validate({ ...tor, form: { ...tor.form, taper: 2 } })[0]).toMatch(/form.taper/);
-  }, 240000);
+  }, 960000);
 });
 
 describe('detail', () => {
@@ -242,6 +242,6 @@ describe('detail', () => {
     // (and however little is asked for, a level keeps enough triangles to be a closed solid)
     const least = build(boulder, { detail: 0.001 });
     least.pieces[0].levels.forEach((l) => { expect(closed(l).ok).toBe(true); expect(l.triangles).toBeGreaterThanOrEqual(4); });
-  }, 240000);
+  }, 960000);
 });
 

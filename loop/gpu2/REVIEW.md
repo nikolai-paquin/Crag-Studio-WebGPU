@@ -31,8 +31,19 @@ Branch `loop/gpu1`, local, nothing pushed. Commits 6d29e1f (denser models, compa
 5. **Terrain next**: not started from here; it is work in Terrain's own repo. `docs/TERRAIN-ASK-WEBGPU.md` says what Crag needs.
 6. **Generator stays on the processor**: nothing changed.
 
+## Added at your word later on 1 December
+
+- **Maps of 4096 for every block and cliff** (they were 2048; stones stay 512, boulders 1024), with the budgets you set: file 9 MB, full build 80 s on one thread. You first set 8 MB; basalt-kit corner came to 8.20 MB, and you raised it to 9. Measured, on a very busy machine: canyon-kit wall-a 6.75 MB and 45 s; swim-through 7.49 MB and 67 s; slate-kit corner 7.79 MB and 63 s; basalt-kit corner 8.20 MB and 43 s. The lower levels' maps double with it (2048, 1024), the lowest stays 128. The surface's fine detail is tied to the texel, so it is finer too.
+  - A dripstone cluster or fringe is held to the block's numbers, so it has 4096 maps as well.
+  - The unit tests' time limits were lengthened four times, and the harness's default to 300 s: they are allowances for the harness, not budgets (the gate checks build time itself).
+  - One rock's fullest level now holds about 360 MB of pictures on the graphics card. A kit of several pieces shown together holds that for each piece. Not measured: whether a phone can hold it.
+  - **The full gate will take much longer** (most recipes are blocks and cliffs, and each now builds about 3.6 times as long).
+- **Caustics on the graphics card**: the net is worked out for each lit pixel by a node on the light; no picture is made or sent each frame. Against the old way, same rock and time: a pixel differs by 0.07 of 255 on average, 9 at most. The page's work each frame fell from 4.15 ms to nothing measurable; a moving frame from about 4.6 ms to 0.3 to 0.5 ms. `createCaustics` is called as before; its `size` option is now ignored and its light has no `map`.
+- **The scatter of stones on the graphics card**: `createScatter(stones, { ..., compute: renderer })` has the card choose each stone's level and fade; without `compute` it works as before, and that is still the default (the studio's ground page uses the card only with `&card` in the address). Page against card on four grounds at three places: the same number of stones stood each time (3,051 to 9,246), pictures the same but for a handful of single pixels on the scree (cause not traced). A walking frame fell from 3.9 to 8.0 ms to 1.7 to 5.0 ms. The list of candidate stones is still made on the page each time the eye crosses a cell, since it calls the caller's own functions. With `compute`, the stone and triangle counts arrive a few frames late, and three's draw-call count does not include these draws.
+  - Pictures: `node loop/gpu2/caustics.mjs`, `node loop/gpu2/scatter.mjs`.
+
 ## The gate's pictures
 
-All 255 recipes drawn with the new models, as the gate draws them, against the present baselines: **all within 1.5%** (median 0.15%, most 1.15%, clear ice). `loop/gpu2/sheet/<id>.png` has each pair, baseline left. So **no baseline picture is replaced**. The fingerprints are renewed, since every mesh changed as you asked (`npm run gate -- --update --no-shots` renews fingerprints without touching the pictures).
+All 255 recipes drawn with the new models, as the gate draws them, against the present baselines: **all within 1.5%** (median 0.15%, most 1.15%, clear ice). `loop/gpu2/sheet/<id>.png` has each pair, baseline left. After the 4096 maps and the caustics change, four drawn again (basalt-kit 0.37%, swim-through 0.29%, drowned-columns under water 0.25%, amphibolite 0.13%) are still well inside; the other 251 were not drawn again and are left to the gate. So **no baseline picture is replaced**. The fingerprints are renewed, since every mesh changed as you asked (`npm run gate -- --update --no-shots` renews fingerprints without touching the pictures).
 
 ## The gate's result

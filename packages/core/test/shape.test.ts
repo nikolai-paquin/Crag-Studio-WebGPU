@@ -26,13 +26,13 @@ describe('landform', () => {
       if (shape === 'curtain') { expect(piece.bounds.min[1], shape).toBeLessThan(-1); expect(piece.bounds.max[1], shape).toBeGreaterThan(0.25); }
       else { expect(piece.bounds.min[1], shape).toBeLessThanOrEqual(-0.3); expect(piece.bounds.max[1], shape).toBeGreaterThan(0.5); expect(piece.bounds.max[1], shape).toBeLessThan(3.2); }
     }
-  }, 240000);
+  }, 960000);
   it('builds four closed levels within a boulder\'s triangles, the same bytes twice, and a different rock from another seed', () => {
     const a = build(land('stack')), b = build(land('stack')), other = build({ ...land('stack'), seed: 8 });
     a.pieces[0].levels.forEach((l, i) => { expect(closed(l).ok, `level ${i}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([8000, 1200, 350, 80][i]); });
     expect(fingerprint(a)).toBe(fingerprint(b));
     expect(fingerprint(other)).not.toBe(fingerprint(a));
-  }, 120000);
+  }, 480000);
   it('cuts what its fields say: an arch has a hole through it, an undercut stack is narrower at its foot', () => {
     // (a hole: far less rock than the same fin without one)
     const volume = (r: Recipe) => closed(build(r, { quality: 'preview' }).pieces[0].levels[0]).volume;
@@ -40,7 +40,7 @@ describe('landform', () => {
     expect(volume(arch)).toBeLessThan(0.8 * volume(fin));
     expect(volume(land('stack', { undercut: 1 }))).toBeLessThan(volume(land('stack', { undercut: 0 })));
     expect(volume(land('face', { width: 6, height: 4, depth: 3, bench: 1 }))).toBeLessThan(volume(land('face', { width: 6, height: 4, depth: 3, bench: 0 })));
-  }, 120000);
+  }, 480000);
 });
 
 describe('masonry', () => {
@@ -56,12 +56,12 @@ describe('masonry', () => {
     for (const shape of ['ruin', 'steps', 'paving', 'bridge', 'plinth']) expect(closed(build(works(shape), { quality: 'preview' }).pieces[0].levels[0]).ok, shape).toBe(true);
     expect(volume.get('gate')!).toBeLessThan(0.95 * volume.get('wall')!);
     expect(volume.get('slit')!).toBeLessThan(volume.get('wall')!);
-  }, 240000);
+  }, 960000);
   it('builds a wall at four closed levels, the same bytes twice', () => {
     const a = build(works('wall')), b = build(works('wall'));
     a.pieces[0].levels.forEach((l, i) => expect(closed(l).ok, `level ${i}`).toBe(true));
     expect(fingerprint(a)).toBe(fingerprint(b));
-  }, 120000);
+  }, 480000);
   it('turns its arches in voussoirs and still builds a gate and a bridge closed at four levels, leaving a plain wall as it was', () => {
     for (const shape of ['gate', 'bridge']) {
       const r = shape === 'gate' ? works('kit') : works('bridge'), a = build(r, shape === 'gate' ? { piece: 'gate' } : {}), levels = a.pieces[0].levels;
@@ -71,5 +71,5 @@ describe('masonry', () => {
     }
     // (recorded before the arches were given voussoirs: a piece without an arch must not change by a byte)
     expect(fingerprint(build(works('wall')))).toBe('11d9e0150fce5610');
-  }, 240000);
+  }, 960000);
 });

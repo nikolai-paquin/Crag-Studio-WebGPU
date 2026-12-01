@@ -295,12 +295,12 @@ export const sizeClass = (r: Recipe): SizeClass => { if (r.kind === 'cliff' || r
 
 /** The owner's budgets (PLAN.md, section 5): triangles at each of the four levels, and the side of level 0's maps in
  * pixels. Level 0 was doubled by the owner on 2026-12-01 (rounder outlines and real edges close up); the lower
- * levels are as they were. */
+ * levels are as they were. A block's and a cliff's maps went from 2048 to 4096 the same day. */
 export const BUDGET: Record<SizeClass, { triangles: readonly [number, number, number, number]; map: number }> = {
   stone: { triangles: [2400, 400, 120, 40], map: 512 },
   boulder: { triangles: [8000, 1200, 350, 80], map: 1024 },
-  block: { triangles: [16000, 2500, 700, 150], map: 2048 },
-  cliff: { triangles: [24000, 4000, 1200, 250], map: 2048 },
+  block: { triangles: [16000, 2500, 700, 150], map: 4096 },
+  cliff: { triangles: [24000, 4000, 1200, 250], map: 4096 },
 };
 
 /** The side of a level's maps, pixels: half the level above's, and never over 128 at the lowest level (which is

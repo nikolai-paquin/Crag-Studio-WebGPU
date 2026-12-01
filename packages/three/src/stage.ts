@@ -177,7 +177,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
   // correcting, in linear light)
   const WATER = new THREE.Color().setRGB(0.02392, 0.09195, 0.11683);
   const sea = (on: boolean, s: number) => {
-    if (on && !caustics) { caustics = createCaustics({ size: 512, wave: 1.8 }); scene.add(caustics.light, caustics.light.target); }
+    if (on && !caustics) { caustics = createCaustics({ wave: 1.8 }); scene.add(caustics.light, caustics.light.target); }
     if (caustics) {
       caustics.light.visible = on;
       // (the light's pool and the water's waves are sized to the rock, so a pebble and a sea stack are both netted)

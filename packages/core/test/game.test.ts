@@ -93,5 +93,5 @@ describe('a set of stones', () => {
     expect(Array.from(a.pieces[0].levels[0].positions)).toEqual(Array.from(build(one).pieces[0].levels[0].positions));
     expect(Array.from(b.pieces[0].levels[3].positions)).not.toEqual(Array.from(a.pieces[0].levels[3].positions));
     expect(Array.from(c.pieces[0].levels[3].positions)).not.toEqual(Array.from(b.pieces[0].levels[3].positions));
-  }, 60000);
+  }, 240000);
 });

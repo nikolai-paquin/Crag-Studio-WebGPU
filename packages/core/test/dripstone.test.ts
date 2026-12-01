@@ -21,7 +21,7 @@ describe('dripstone', () => {
       rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([8000, 1200, 350, 80][n]); });
     });
     expect(fingerprint(build(drip, { piece: 'stalactite' }))).toBe(fingerprint(built[1]));
-  }, 120000);
+  }, 480000);
   it('stands a stalagmite on the floor, hangs a stalactite from the roof, and runs a column from one to the other', () => {
     const [mite, tite, column] = built.map((b) => b.pieces[0].bounds);
     // (a stalagmite: its height above the floor line, and `bury` under it)
@@ -58,7 +58,7 @@ describe('dripstone in groups', () => {
     expect(sizeClass(normalise({ ...many, form: { ...many.form, group: 1 } }))).toBe('boulder');
     built.forEach((rock, i) => rock.pieces[0].levels.forEach((l, n) => { expect(closed(l).ok, `${kit[i].name} level ${n}`).toBe(true); expect(l.triangles).toBeLessThanOrEqual([16000, 2500, 700, 150][n]); }));
     expect(validate({ ...many, form: { ...many.form, group: 9 } })[0]).toMatch(/form.group/);
-  }, 120000);
+  }, 480000);
   it('stands a cluster on the floor wider than one stalagmite, and hangs a fringe from the roof along a line', () => {
     const [cluster, fringe] = built.map((b) => b.pieces[0].bounds), w = r.form.width;
     expect(cluster.max[1]).toBeGreaterThan(0.95 * r.form.height); expect(cluster.min[1]).toBeLessThanOrEqual(-r.form.bury);
@@ -69,7 +69,7 @@ describe('dripstone in groups', () => {
     // (fewer growths, a narrower piece)
     const two = build({ ...many, form: { ...many.form, group: 2 } }, { quality: 'preview', piece: 'fringe' }).pieces[0].bounds;
     expect(two.max[0] - two.min[0]).toBeLessThan(fringe.max[0] - fringe.min[0] - 0.3);
-  }, 60000);
+  }, 240000);
   it('keeps its shape down to its coarsest level: outline, box and volume', () => {
     built.forEach((rock, i) => {
       const L = rock.pieces[0].levels, v0 = closed(L[0]).volume;

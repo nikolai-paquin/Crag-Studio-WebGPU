@@ -25,7 +25,7 @@ describe('a cave', () => {
       expect(piece.bounds.min[1]).toBeLessThanOrEqual(-r.form.bury + 1e-6);
       expect(piece.bounds.max[1]).toBeGreaterThan(r.form.height);
     }
-  }, 120000);
+  }, 480000);
   it('has a hollow to walk in: air along the passage, rock in its walls, under its floor and over its roof', () => {
     const f = createCave(r, 7, kit.find((k) => k.name === 'tunnel')!).field({ fine: false });
     for (const z of [-0.5, -L / 2, -L + 0.5]) {
@@ -95,5 +95,5 @@ describe('a cave', () => {
   it('builds the same bytes twice', () => {
     const a = build(cave, { quality: 'preview', piece: 'tunnel' }).pieces[0].levels[0], b = build(cave, { quality: 'preview', piece: 'tunnel' }).pieces[0].levels[0];
     expect(Buffer.from(a.positions.buffer).equals(Buffer.from(b.positions.buffer))).toBe(true);
-  }, 60000);
+  }, 240000);
 });

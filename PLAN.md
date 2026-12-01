@@ -179,10 +179,10 @@ recipe -> fabric field -> break -> weather -> signed distance grid
 |---|---|---|---|---|---|---|---|
 | Stone (under 1 m) | 2,400 | 400 | 120 | 40 | 512 | 0.4 MB | 6 s |
 | Boulder (1 to 4 m) | 8,000 | 1,200 | 350 | 80 | 1024 | 1.2 MB | 6 s |
-| Block or outcrop (4 to 12 m) | 16,000 | 2,500 | 700 | 150 | 2048 | 3 MB | 25 s |
-| Cliff or cave piece | 24,000 | 4,000 | 1,200 | 250 | 2048 | 3.5 MB | 25 s |
+| Block or outcrop (4 to 12 m) | 16,000 | 2,500 | 700 | 150 | 4096 | 9 MB | 80 s |
+| Cliff or cave piece | 24,000 | 4,000 | 1,200 | 250 | 4096 | 9 MB | 80 s |
 
-LOD0 was doubled by the owner on 2026-12-01 (it was 1,200 / 4,000 / 8,000 / 12,000).
+LOD0 was doubled by the owner on 2026-12-01 (it was 1,200 / 4,000 / 8,000 / 12,000). The same day a block's and a cliff's maps went from 2048 to 4096, their files from 3 and 3.5 MB to 9 MB, and their build from 25 s to 80 s on one thread.
 
 Recipe 2 KB. Preview build 300 ms. Lowest level alone 60 KB. Adapter bundle 120 KB gzipped without three.js. Screenshots within 1.5% of baseline. If a number cannot be met I stop and ask.
 

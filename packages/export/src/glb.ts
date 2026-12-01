@@ -39,7 +39,7 @@ export interface ExportResult { glb: Uint8Array; levels: { level: number; triang
   /** The JPEG quality the pictures were written at (lower than asked for if `most` made it so). */
   quality: number }
 /** The owner's file budgets, bytes, by size class (PLAN.md, section 5). */
-export const GLB_BUDGET: Record<string, number> = { stone: 0.4 * 1048576, boulder: 1.2 * 1048576, block: 3 * 1048576, cliff: 3.5 * 1048576 };
+export const GLB_BUDGET: Record<string, number> = { stone: 0.4 * 1048576, boulder: 1.2 * 1048576, block: 9 * 1048576, cliff: 9 * 1048576 };
 
 const COVERAGE = [0.35, 0.14, 0.05, 0.012];
 // (ice's index of refraction, and the colour white light becomes after so many metres of it, linear light: the same

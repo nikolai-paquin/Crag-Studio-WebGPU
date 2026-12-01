@@ -42,5 +42,5 @@ describe('dress', () => {
     for (const s of shapes) expect(closed(s).ok).toBe(true);
     expect(Array.from(shapes[1].colours!)).not.toEqual(Array.from(shapes[0].colours!));
     expect(shapes[2].positions.length === shapes[0].positions.length && Array.from(shapes[2].positions).every((v, i) => v === shapes[0].positions[i])).toBe(false);
-  }, 60000);
+  }, 240000);
 });
