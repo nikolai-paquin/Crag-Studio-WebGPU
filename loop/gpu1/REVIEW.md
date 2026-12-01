@@ -96,3 +96,12 @@ Every level stayed a closed solid in every option. Reading: triangles are cheap 
 ## Still yours to answer
 
 Whether the generator itself should move to the graphics card (I have kept it on the CPU: same bytes everywhere); the order across Crag, Terrain and Foliage; the three.js ceiling; the rule for M5; M6's numbers; which of M4 you want.
+
+## The gate's result
+
+**Full gate on commit e42f47d, 1 December 2026: `GATE FAILED (1)`.** 21,387 checks passed and one failed (the output is `loop/gpu1/gate-full.txt`).
+
+- **What failed:** one unit test of 339, `packages/core/test/tiers.test.ts`, "builds a raised piece as a closed solid within the cliff budget, the same bytes twice". It did not give a wrong answer; it ran out of time. It builds one cliff piece twice and has 60 seconds to do it; it was cut off at 60.
+- **Why, as far as I can tell:** the machine was very busy with other tools' work (load average 48 to 60 on this Mac while I looked). I ran the same test on `main` and on this branch at the same moment: both were cut off at 60 seconds in the same way. So `main` fails it too under that load, and the port is not what slowed it. What I have not shown is the test passing on this branch on a quiet machine.
+- **Everything else passed**, including every browser check: all 255 recipes drawn with WebGPU and not WebGL, each screenshot within 1.5% of its present baseline, the browser's worker building the same bytes as Node, the build times and sizes inside the budgets, and the page without WebGPU showing its notice.
+- I did not lengthen the test's time limit. The gate is run again, whole, once the machine is quiet; that result is added below.
