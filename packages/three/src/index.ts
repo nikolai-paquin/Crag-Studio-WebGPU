@@ -5,6 +5,7 @@ export { loadRock, type LoadedLevel, type LoadedPiece, type LoadedRock, type Loa
 export { standMany, type Many, type ManyOptions } from './many';
 export { createRenderer, finished, type RendererOptions } from './renderer';
 export { createStage, LIGHTINGS, type Lighting, type Stage, type StageOptions, type View } from './stage';
+export { createEffects, EFFECTS, SETTLE, type EffectPipeline, type Effects } from './effects';
 export { createFoot, type Foot, type FootOptions } from './foot';
 export { lay, type Layer } from './layers';
 export { disposeObject, disposeMaterial } from './dispose';

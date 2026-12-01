@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { createCaustics, type Caustics } from './caustics';
 import { createRenderer } from './renderer';
+import { anyEffect, createEffects, effectsOf, type EffectPipeline, type Effects } from './effects';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { damp, clamp } from './ease';
 import { motionOff, onMotionChange } from './prefs';
@@ -22,6 +23,9 @@ export interface StageOptions {
   still?: boolean;
   /** How much closer than the fitted view to start (1: fitted). */
   zoom?: number;
+  /** Screen-space lighting (effects.ts): bounce light, anti-aliasing over time, reflections on wet rock. All off
+   * unless asked for, and with all off the stage draws exactly as it does without them. */
+  effects?: Effects;
 }
 
 export interface View { turn?: number; tilt?: number; zoom?: number }
@@ -42,6 +46,11 @@ export interface Stage {
   setRange(metres: number | null, eye?: number): void;
   /** Hides what lies under the ground line (the part of a piece that is buried when it is stood on land). */
   setGroundCut(on: boolean): void;
+  /** Turns the screen-space effects on and off (those not named are off). With `smooth` on, a view that has stopped
+   * changing is drawn for a few more frames until it has settled, and `render()` draws them all at once. */
+  setEffects(effects: Effects): void;
+  /** The effects that are on. */
+  effects(): Required<Effects>;
   /** Draws one frame from a place in the specimen's own space, looking at another, with a lamp at the eye: for
    * looking along the inside of a cave piece, which the turning view cannot enter. The next ordinary frame returns
    * to the turning view. */
@@ -196,6 +205,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
     pool.scale.setScalar(Math.max(tall, reach) * 5.2);
     floor.scale.setScalar(Math.max(tall, reach) * 8);
     light();
+    fx?.setScale(Math.max(tall, reach));
   };
   let range: number | null = null, eyeAt = 1.7;
   const place = () => {
@@ -260,7 +270,16 @@ export async function createStage(container: HTMLElement, options: StageOptions 
   // (this renderer counts what it draws from one animation frame to the next; the stage draws when it has to, so
   // the count is started afresh for each of its own frames)
   renderer.info.autoReset = false;
-  const draw = () => { renderer.info.reset(); renderer.render(scene, camera); };
+  // (with no effects on, straight to the canvas. With some, through their pipeline, which counts its own frames;
+  // `held` says the view stands still and the settled picture is wanted now, however many frames that takes)
+  let fx: EffectPipeline | null = null, more = 0;
+  const draw = (held = false) => { if (fx) { fx.render(held); return; } renderer.info.reset(); renderer.render(scene, camera); };
+  const setEffects = (e: Effects | undefined) => {
+    fx?.dispose();
+    fx = anyEffect(e) ? createEffects(renderer, scene, camera, e!) : null;
+    fx?.setScale(Math.max(tall, reach));
+    dirty = true;
+  };
   const tick = (ms: number) => {
     raf = 0;
     if (disposed) return;
@@ -276,7 +295,9 @@ export async function createStage(container: HTMLElement, options: StageOptions 
     turn += (turnTo - turn) * k; tilt += (tiltTo - tilt) * k; zoom += (zoomTo - zoom) * k;
     if (Math.abs(turn + tilt * 7 + zoom * 13 - was) > 1e-6) dirty = true;
     // (nothing changed: nothing drawn)
-    if (dirty && !lost) { place(); draw(); dirty = false; for (const fn of frames) fn(dt, clock); }
+    // (with effects that gather over frames, a view that has stopped changing is drawn on until it has settled)
+    if (dirty && !lost) { place(); draw(still); dirty = false; more = fx && !still ? fx.settle - 1 : 0; for (const fn of frames) fn(dt, clock); }
+    else if (more > 0 && !lost) { more--; draw(); for (const fn of frames) fn(dt, clock); }
     schedule();
   };
   const schedule = () => { if (!raf && onScreen && !document.hidden && !disposed) raf = requestAnimationFrame(tick); };
@@ -291,6 +312,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
   const stopMotion = onMotionChange((off) => { if (off) idle = false; });
   fit();
   resize();
+  setEffects(options.effects);
   schedule();
 
   return {
@@ -317,9 +339,11 @@ export async function createStage(container: HTMLElement, options: StageOptions 
     view: () => ({ turn: turnTo, tilt: tiltTo, zoom: zoomTo }),
     setRange(metres, eye = 1.7) { if (range === metres && eyeAt === eye) return; range = metres; eyeAt = eye; dirty = true; schedule(); },
     setGroundCut(on) { pivot.clippingPlanes = on ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)] : []; dirty = true; schedule(); },
+    setEffects(e) { setEffects(e); schedule(); },
+    effects: () => effectsOf(fx?.effects),
     setIdleTurn(on) { idle = on && !still && !motionOff(); since = IDLE; schedule(); },
     onFrame(fn) { frames.add(fn); return () => frames.delete(fn); },
-    render() { resize(); turn = turnTo; tilt = tiltTo; zoom = zoomTo; place(); if (!lost) draw(); dirty = false; for (const fn of frames) fn(0, clock); },
+    render() { resize(); turn = turnTo; tilt = tiltTo; zoom = zoomTo; place(); if (!lost) draw(true); dirty = false; more = 0; for (const fn of frames) fn(0, clock); },
     lookFrom(eye, at) {
       resize();
       pivot.rotation.y = 0;
@@ -334,7 +358,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
       const lamp = new THREE.PointLight(0xfff1dc, 5, 0, 1.4);
       lamp.position.set(eye[0] + ox, eye[1] + 0.2, eye[2] + oz);
       scene.add(lamp);
-      if (!lost) draw();
+      if (!lost) draw(true);
       scene.remove(lamp);
       lamp.dispose();
       camera.fov = FOV;
@@ -347,7 +371,7 @@ export async function createStage(container: HTMLElement, options: StageOptions 
       watcher?.disconnect(); sizer?.disconnect(); stopMotion();
       document.removeEventListener('visibilitychange', visible);
       scene.environment?.dispose();
-      poolTex.dispose(); caustics?.dispose();
+      poolTex.dispose(); caustics?.dispose(); fx?.dispose();
       renderer.dispose();
       canvas.remove();
     },

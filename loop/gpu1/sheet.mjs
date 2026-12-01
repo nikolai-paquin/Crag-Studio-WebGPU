@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import pixelmatch from 'pixelmatch'
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), out = join(root, 'loop/gpu1/sheet'), PORT = 5218
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), out = join(root, process.env.SHEET_OUT ?? 'loop/gpu1/sheet'), PORT = 5218
 mkdirSync(out, { recursive: true })
 const metal = process.argv.includes('--metal'), asked = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2].split(',') : null
 const ids = asked ?? readdirSync(join(root, 'rocks')).filter((k) => statSync(join(root, 'rocks', k)).isDirectory()).flatMap((k) => readdirSync(join(root, 'rocks', k)).filter((id) => existsSync(join(root, 'rocks', k, id, 'recipe.json'))))
