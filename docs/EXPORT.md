@@ -47,7 +47,7 @@ A cave's `kit.json` lists its ten pieces (`docs/RECIPE.md`) and gives each its `
 
 **Lighter rock.** The budgets are ceilings, and a build spends them. Where a game wants fewer triangles, ask for a share: the studio's **Game ready** button (50%, or the last share chosen), its **Detail** menu (View group: 100%, 75%, 50%, 35%, 25%, 15%) or the command's `--detail 0.5`. Every level then has about that share of its usual triangles (a basalt wall at 50% is 5,700 / 1,900 / 570 / 118 where it was 11,400 / 3,800 / 1,140 / 236). The maps keep their size, so the file shrinks by less than the triangles do. At the default the rock is byte for byte what it always was. The lowest level is not cut with the others: it is 40 to 250 triangles, and it is the outline seen far off.
 
-A full build takes seconds (a cliff piece up to 25 s), so a game does not build rock when it starts. It is built once, exported, and loaded:
+A full build takes seconds (a cliff piece up to 25 s on one core), so a game does not build rock when it starts. Nearly all of that is the bake, which the `crag` command and the studio share out among the machine's cores (`--threads n` on the command; 1 for none): the files are the same bytes however many threads make them, and only the wait is shorter. Code of your own does the same with `buildWith()` and `bakeShare()` from `@crag/core`. It is built once, exported, and loaded:
 
 1. **Export once**, on the developer's machine: `npm run build`, then `npm run crag -- export rocks/cliff/basalt-kit/recipe.json -o out/basalt-kit`. That writes one GLB for each piece, with its four levels of detail and their maps, and `kit.json`.
 2. **Ship the GLBs** with the game, as any other asset.

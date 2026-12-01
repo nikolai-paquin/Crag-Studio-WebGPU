@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The crag command: builds a recipe and writes its GLB.
-//   crag export <recipe.json> [-o out/] [--levels 0,1,2,3] [--png] [--separate] [--detail 0.5] [--fit]
+//   crag export <recipe.json> [-o out/] [--levels 0,1,2,3] [--png] [--separate] [--detail 0.5] [--fit] [--threads n]
 //   crag ground <recipe.json | grounds/<id>/ground.json> [-o out/] [--rocks dir] [--size 1024] [--span m] [--least m] [--most m] [--cover 0.92] [--pattern rake|tracks|ripples|current] [--shapes stones|shells|branches] [--fines 0.45] [--relief m] [--png]
 //   crag check <recipe.json>
 // It runs the built packages (npm run build first). The CLI's shape follows Foliage's foliage.mjs (same author, MIT).
@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 const args = process.argv.slice(2), command = args.shift();
 const flag = (name) => { const i = args.indexOf(name); if (i < 0) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
-const usage = () => { console.log('Usage:\n  crag export <recipe.json> [-o out/] [--levels 0,1,2,3] [--png] [--separate] [--detail 0.5] [--fit]\n  crag ground <recipe.json | grounds/<id>/ground.json> [-o out/] [--rocks dir] [--size 1024] [--span m] [--least m] [--most m] [--cover 0.92] [--pattern rake|tracks|ripples|current] [--shapes stones|shells|branches] [--fines 0.45] [--relief m] [--png]\n  crag check <recipe.json>'); process.exit(command ? 1 : 0); };
+const usage = () => { console.log('Usage:\n  crag export <recipe.json> [-o out/] [--levels 0,1,2,3] [--png] [--separate] [--detail 0.5] [--fit] [--threads n]\n  crag ground <recipe.json | grounds/<id>/ground.json> [-o out/] [--rocks dir] [--size 1024] [--span m] [--least m] [--most m] [--cover 0.92] [--pattern rake|tracks|ripples|current] [--shapes stones|shells|branches] [--fines 0.45] [--relief m] [--png]\n  crag check <recipe.json>'); process.exit(command ? 1 : 0); };
 if (command !== 'export' && command !== 'check' && command !== 'ground') usage();
 
 let core, exporter;
@@ -20,6 +20,9 @@ const out = flag('-o') ?? 'out', levels = flag('--levels'), png = has('--png'), 
 // (--detail: how much of each level's triangle budget to spend, 0.05 to 1; lighter rock for a game that needs it)
 const detailText = flag('--detail'), detail = detailText === undefined ? 1 : Number(detailText);
 if (!(detail >= 0.05 && detail <= 1)) { console.error('--detail takes a number from 0.05 to 1.'); process.exit(1); }
+// (--threads: how many worker threads share a build's bake; the machine's cores less one, at most eight, if not
+// given; 1 for none. The files are the same bytes however many: only the wait changes.)
+const threadsText = flag('--threads');
 const file = args[0];
 if (!file) usage();
 const input = JSON.parse(readFileSync(resolve(file), 'utf8'));
@@ -69,9 +72,27 @@ const recipe = core.normalise(input), kit = core.kitOf(recipe);
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 if (command === 'export') mkdirSync(resolve(out), { recursive: true });
 const listed = [];
+// A build's bake shared out among worker threads (core's buildWith(); bake-worker.mjs does each share).
+const threads = Math.max(1, Math.min(8, threadsText === undefined ? (await import('node:os')).availableParallelism() - 1 : Math.floor(Number(threadsText)) || 1));
+let hands = [];
+if (threads > 1) {
+  const { Worker } = await import('node:worker_threads');
+  hands = Array.from({ length: threads }, () => ({ worker: new Worker(new URL('./bake-worker.mjs', import.meta.url)), busy: false }));
+}
+const waiting = [];
+const deal = () => {
+  for (const hand of hands) {
+    if (hand.busy || !waiting.length) continue;
+    const job = waiting.shift();
+    hand.busy = true;
+    hand.worker.once('message', (m) => { hand.busy = false; if (m.part) job.done(m.part); else job.fail(new Error(m.error ?? 'A share of the bake failed.')); deal(); });
+    hand.worker.postMessage({ id: 0, task: job.task });
+  }
+};
+const built = (recipe, options) => (hands.length ? core.buildWith(recipe, options, (tasks) => { const all = Promise.all(tasks.map((task) => new Promise((done, fail) => waiting.push({ task, done, fail })))); deal(); return all; }, threads * 2) : Promise.resolve(core.build(recipe, options)));
 // (a recipe that gives a kit is written piece by piece, each its own GLB, with kit.json saying how they stand together)
 for (const part of kit) {
-  const rock = core.build(recipe, { piece: part.name, detail }), piece = rock.pieces[0], name = piece.name;
+  const rock = await built(recipe, { piece: part.name, detail }), piece = rock.pieces[0], name = piece.name;
   console.log(`${recipe.name}${kit.length > 1 ? `, ${part.name}` : ''} (${rock.size}): ${rock.facts.blocks} blocks, built in ${Math.round(rock.facts.ms)} ms, fingerprint ${core.fingerprint(rock)}`);
   piece.levels.forEach((l, i) => {
     const c = core.closed(l);
@@ -96,3 +117,4 @@ if (command === 'export' && kit.length > 1) {
   writeFileSync(join(resolve(out), 'kit.json'), JSON.stringify(about, null, 2));
   console.log(`  wrote ${join(out, 'kit.json')}`);
 }
+for (const hand of hands) await hand.worker.terminate();

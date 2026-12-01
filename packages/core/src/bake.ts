@@ -51,12 +51,31 @@ export interface BakeOptions {
   foot: number;
 }
 
+// The bake is three steps, so that the costly one can be shared out among workers and still give the same bytes:
+//   claim()   which triangle each texel belongs to, and where in it: quick, and done the same by whoever does it
+//   texels()  each claimed texel worked out from the field, by itself, touching nothing but its own answer: nearly
+//             all the time goes here, and any share of the texels may be done anywhere, in any order
+//   finish()  the answers put in their places, the height scaled, the gutters and the empty texels filled: once
+// bake() is the three in a row. buildWith() (build.ts) hands texels() out in shares.
+
+/** Which texels a level's triangles claim: for the k-th claim, the texel, its triangle's three corners and the
+ * texel's three weights in it. `owner` is each texel's triangle (-1: none); `overlaps` counts texels wanted by two. */
+export interface Claims { count: number; texel: Int32Array; corner: Int32Array; weight: Float64Array; owner: Int32Array; overlaps: number }
+
+/** The answers for a share of the claims, one after another in the share's own order: four bytes of colour, of
+ * direction and of occlusion and roughness each, the foot mask, and how far along the normal the fine surface lay. */
+export interface BakedShare { colour: Uint8Array; normal: Uint8Array; orm: Uint8Array; foot: Uint8Array; lift: Float32Array }
+
 export function bake(level: Unwrapped, o: BakeOptions): Maps {
-  const S = o.size, n = S * S, { positions: P, normals: N, tangents: T, uvs: UV, indices: I } = level;
-  const colour = new Uint8Array(n * 4), normal = new Uint8Array(n * 4), orm = new Uint8Array(n * 4), height = new Uint8Array(n * 4);
-  const lift = new Float32Array(n), owner = new Int32Array(n).fill(-1), strict = new Uint8Array(n);
+  const claims = claim(level, o.size);
+  return finish(o.size, o.gutter, claims, [texels(level, o, claims, 0, 1)], 1);
+}
+
+/** Works out every `step`-th claimed texel, starting with the `from`-th. */
+export function texels(level: Unwrapped, o: BakeOptions, claims: Claims, from: number, step: number): BakedShare {
+  const { positions: P, normals: N, tangents: T } = level, m = from < claims.count ? Math.ceil((claims.count - from) / step) : 0;
+  const colour = new Uint8Array(m * 4), normal = new Uint8Array(m * 4), orm = new Uint8Array(m * 4), footOut = new Uint8Array(m), lift = new Float32Array(m);
   const f = o.fine, fg = o.grain, eps = Math.max(0.0015, 0.5 / level.density), rgb = new Float64Array(4);
-  let overlaps = 0;
   const texel = (i: number, w0: number, w1: number, w2: number, a: number, b: number, c: number) => {
     const at = (arr: Float32Array, k: number, step: number) => arr[a * step + k] * w0 + arr[b * step + k] * w1 + arr[c * step + k] * w2;
     let nx = at(N, 0, 3), ny = at(N, 1, 3), nz = at(N, 2, 3);
@@ -110,8 +129,20 @@ export function bake(level: Unwrapped, o: BakeOptions): Maps {
     colour[i * 4] = toSrgb8(rgb[0] * dirt); colour[i * 4 + 1] = toSrgb8(rgb[1] * dirt); colour[i * 4 + 2] = toSrgb8(rgb[2] * dirt); colour[i * 4 + 3] = 255;
     orm[i * 4] = Math.round(255 * ao); orm[i * 4 + 1] = Math.round(255 * rgb[3]); orm[i * 4 + 2] = 0; orm[i * 4 + 3] = 255;
     const foot = qy <= 0 ? 1 : qy >= o.foot ? 0 : 1 - (qy / o.foot) * (qy / o.foot) * (3 - (2 * qy) / o.foot);
-    height[i * 4 + 1] = 0; height[i * 4 + 2] = Math.round(255 * foot); height[i * 4 + 3] = 255;
+    footOut[i] = Math.round(255 * foot);
     lift[i] = t;
+  };
+  for (let k = from, i = 0; k < claims.count; k += step, i++) texel(i, claims.weight[k * 3], claims.weight[k * 3 + 1], claims.weight[k * 3 + 2], claims.corner[k * 3], claims.corner[k * 3 + 1], claims.corner[k * 3 + 2]);
+  return { colour, normal, orm, foot: footOut, lift };
+}
+
+/** Draws a level's triangles on its map and notes which texel each claims. */
+export function claim(level: Unwrapped, S: number): Claims {
+  const n = S * S, { uvs: UV, indices: I } = level, owner = new Int32Array(n).fill(-1), strict = new Uint8Array(n);
+  let texel = new Int32Array(1 << 16), corner = new Int32Array(3 << 16), weight = new Float64Array(3 << 16), count = 0, overlaps = 0;
+  const note = (i: number, w0: number, w1: number, w2: number, a: number, b: number, c: number) => {
+    if (count === texel.length) { const t = new Int32Array(count * 2), cn = new Int32Array(count * 6), w = new Float64Array(count * 6); t.set(texel); cn.set(corner); w.set(weight); texel = t; corner = cn; weight = w; }
+    texel[count] = i; corner[count * 3] = a; corner[count * 3 + 1] = b; corner[count * 3 + 2] = c; weight[count * 3] = w0; weight[count * 3 + 1] = w1; weight[count * 3 + 2] = w2; count++;
   };
   // Every triangle drawn on the map: first the texels whose middle lies inside it, then (for those no triangle
   // claimed) the ones within a texel of its edge.
@@ -139,8 +170,22 @@ export function bake(level: Unwrapped, o: BakeOptions): Maps {
         const s = w0 + w1 + w2; w0 /= s; w1 /= s; w2 /= s;
       }
       owner[i] = tri;
-      texel(i, w0, w1, w2, a, b, c);
+      note(i, w0, w1, w2, a, b, c);
     }
+  }
+  return { count, texel, corner, weight, owner, overlaps };
+}
+
+/** Puts the shares' answers in their places (the s-th of `step` shares holds every `step`-th claim from the s-th)
+ * and fills what no triangle claimed. */
+export function finish(S: number, gutter: number, claims: Claims, shares: BakedShare[], step: number): Maps {
+  const n = S * S, { owner, overlaps } = claims;
+  const colour = new Uint8Array(n * 4), normal = new Uint8Array(n * 4), orm = new Uint8Array(n * 4), height = new Uint8Array(n * 4), lift = new Float32Array(n);
+  for (let k = 0; k < claims.count; k++) {
+    const part = shares[k % step], j = (k - (k % step)) / step, i = claims.texel[k];
+    for (let c = 0; c < 4; c++) { colour[i * 4 + c] = part.colour[j * 4 + c]; normal[i * 4 + c] = part.normal[j * 4 + c]; orm[i * 4 + c] = part.orm[j * 4 + c]; }
+    height[i * 4 + 1] = 0; height[i * 4 + 2] = part.foot[j]; height[i * 4 + 3] = 255;
+    lift[i] = part.lift[j];
   }
   let covered = 0, range = 1e-4;
   for (let i = 0; i < n; i++) if (owner[i] >= 0) { covered++; range = Math.max(range, Math.abs(lift[i])); }
@@ -149,7 +194,7 @@ export function bake(level: Unwrapped, o: BakeOptions): Maps {
   const maps = [colour, normal, orm, height];
   let have = new Uint8Array(n);
   for (let i = 0; i < n; i++) have[i] = owner[i] >= 0 ? 1 : 0;
-  for (let pass = 0; pass < o.gutter + 1; pass++) {
+  for (let pass = 0; pass < gutter + 1; pass++) {
     const next = have.slice();
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x;

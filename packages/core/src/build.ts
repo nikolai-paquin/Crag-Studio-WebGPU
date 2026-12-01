@@ -6,7 +6,7 @@
 // Each level has maps of its own, half the side of the level above (so all four cost about a third more than level
 // 0's alone): a level of 80 triangles could not keep its outline if it had to keep level 0's chart seams.
 // A preview skips the levels and the maps: one mesh, coloured at its vertices, quick enough to follow a slider.
-import { bake, type Grain, type Maps } from './bake';
+import { bake, claim, finish, texels, type BakedShare, type BakeOptions, type Claims, type Grain, type Maps } from './bake';
 import { contour, type Solid } from './contour';
 import { closed } from './check';
 import { createColumns } from './columns';
@@ -64,11 +64,10 @@ const GRID: Record<SizeClass, number> = { stone: 72, boulder: 96, block: 120, cl
 // (the time a build took is reported, never used: it does not touch what is built)
 const now = () => (globalThis as { performance?: { now(): number } }).performance?.now() ?? 0;
 
-/** Builds a recipe's rock. The same recipe always gives the same bytes. */
-export function build(input: Recipe, options: BuildOptions = {}): Rock {
-  const started = now(), steps: Record<string, number> = {};
-  let lap = started;
-  const mark = (name: string) => { const t = now(); steps[name] = (steps[name] ?? 0) + t - lap; lap = t; };
+/** What a build needs of a recipe before any mesh is cut: the body, the field the mesh is cut from, the finer field
+ * and the grain and colour the maps are baked from. It is quick, and it is the same whoever makes it: a worker
+ * handed a share of a bake (bakeShare()) makes its own from the recipe. */
+function prepare(input: Recipe, options: BuildOptions) {
   const r = normalise(input), full = (options.quality ?? 'full') === 'full', detail = Math.min(1, Math.max(0.05, options.detail ?? 1));
   const rng = createRandom(r.seed).fork(r.kind);
   const kit = kitOf(r), which = options.piece === undefined ? kit[0] : kit.find((k) => k.name === options.piece);
@@ -170,11 +169,26 @@ export function build(input: Recipe, options: BuildOptions = {}): Rock {
   const lichenCrust = lichen > 0 ? createLichen(lichen, r.surface.lichenSize ?? 0.14, about.seed, Math.max(0.013, shadeGrain), top) : null;
   const grainLit: Grain = lichenCrust ? (x, y, z, ny, open) => grainThere(x, y, z) + lichenCrust.relief(x, y, z, ny, open) : grainThere;
   const grain: Grain = lifts ? (x, y, z, ny, open) => grainLit(x + lx, y + ly, z + lz, ny, open) : at ? (x, y, z, ny, open) => grainLit(x + at, y, z, ny, open) : grainLit;
+  // (two and a half texels of level 0's maps, taking the piece's skin as about four times its span squared)
+  const plainShade = createShade(r, about, shadeGrain, top), shadeThere = works?.crag ? createCragShade(r, works.crag, plainShade, shadeGrain, top) : plainShade, shade: typeof shadeThere = lifts ? (x, y, z, nx, ny, nz, out, open) => shadeThere(x + lx, y + ly, z + lz, nx, ny, nz, out, open) : at ? (x, y, z, nx, ny, nz, out, open) => shadeThere(x + at, y, z, nx, ny, nz, out, open) : shadeThere;
+  return { r, full, detail, kit, which, cave, body, size, min, max, span, h, coarse, fine, reach, pad, planes, grain, shade };
+}
+
+/** What a level's bake is told, beyond its mesh: the same for build() and for a worker doing a share of it. */
+const bakeOptions = (p: ReturnType<typeof prepare>, l: number): BakeOptions => {
+  const side = mapSize(p.size, l);
+  return { size: side, gutter: side >= 512 ? 2 : 1, fine: p.fine, grain: p.grain, shade: p.shade, search: p.span * [0.04, 0.07, 0.12, 0.22][l], reach: p.reach * 0.9, foot: Math.min(0.5, Math.max(0.05, 0.12 * p.r.form.height)) };
+};
+
+/** Builds a recipe's rock. The same recipe always gives the same bytes. */
+export function build(input: Recipe, options: BuildOptions = {}): Rock {
+  const started = now(), steps: Record<string, number> = {};
+  let lap = started;
+  const mark = (name: string) => { const t = now(); steps[name] = (steps[name] ?? 0) + t - lap; lap = t; };
+  const p = prepare(input, options), { r, full, detail, kit, which, cave, body, size, min, max, h, coarse, shade, pad, planes } = p;
   const dense = contour(coarse, [min[0] - pad, min[1] - pad, min[2] - pad], [max[0] + pad, max[1] + pad, max[2] + pad], h);
   if (!closed({ positions: dense.positions, indices: dense.indices, weld: Uint32Array.from({ length: dense.positions.length / 3 }, (_, i) => i) }).ok) throw new Error('The surface did not close at this setting: change the seed or a spacing a little.');
   mark('contour');
-  // (two and a half texels of level 0's maps, taking the piece's skin as about four times its span squared)
-  const plainShade = createShade(r, about, shadeGrain, top), shadeThere = works?.crag ? createCragShade(r, works.crag, plainShade, shadeGrain, top) : plainShade, shade: typeof shadeThere = lifts ? (x, y, z, nx, ny, nz, out, open) => shadeThere(x + lx, y + ly, z + lz, nx, ny, nz, out, open) : at ? (x, y, z, nx, ny, nz, out, open) => shadeThere(x + at, y, z, nx, ny, nz, out, open) : shadeThere;
   const levels: Level[] = [];
   const whole = dense, bounds = (s: Solid): Piece['bounds'] => {
     const lo: [number, number, number] = [Infinity, Infinity, Infinity], hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -201,7 +215,7 @@ export function build(input: Recipe, options: BuildOptions = {}): Rock {
       const side = mapSize(size, l), gutter = side >= 512 ? 2 : 1;
       const u = unwrap(mesh, side, gutter);
       mark('unwrap');
-      const maps = bake(u, { size: side, gutter, fine, grain, shade, search: span * [0.04, 0.07, 0.12, 0.22][l], reach: reach * 0.9, foot: Math.min(0.5, Math.max(0.05, 0.12 * r.form.height)) });
+      const maps = bake(u, bakeOptions(p, l));
       mark('bake');
       levels.push({ ...u, triangles: u.indices.length / 3, maps });
     }
@@ -224,4 +238,76 @@ export function fingerprint(rock: Rock): string {
     if (l.maps) { of(l.maps.colour); of(l.maps.normal); of(l.maps.orm); of(l.maps.height); }
   }
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+
+// Building with the bake shared out. A full build's time is nearly all bake (four fifths of a boulder's, more of a
+// cliff piece's), and each texel of a bake is worked out by itself, so the texels can be dealt out among workers.
+// Core has no workers of its own (it is the same code in Node, in a page and in a worker): buildWith() is handed a
+// function that gets a list of tasks done, each task a share of one level's texels, and whoever calls it decides
+// where they run. A worker does a task with bakeShare(), which makes the fields again from the recipe, since a
+// field is code and cannot be sent. The bytes are those build() gives, whatever the shares and wherever they run.
+
+/** A share of one level's bake: the recipe and the options the build was asked with, which level, its unwrapped
+ * mesh, and which texels (every `step`-th claimed one, starting with the `from`-th). */
+export interface BakeTask { recipe: Recipe; options: BuildOptions; level: number; mesh: Unwrapped; from: number; step: number }
+
+// (a worker is handed many shares of the same piece: what it made for the last one is kept. A task's mesh comes to
+// a worker as a copy of its own each time, so the claims are kept by level, not by mesh.)
+let lastKey = '', lastPrepared: ReturnType<typeof prepare> | null = null;
+const lastClaims = new Map<number, Claims>();
+
+/** Does one task: for a worker. */
+export function bakeShare(task: BakeTask): BakedShare {
+  const key = JSON.stringify([task.recipe, task.options.piece ?? null, task.options.detail ?? 1]);
+  if (key !== lastKey || !lastPrepared) { lastPrepared = prepare(task.recipe, { ...task.options, quality: 'full' }); lastKey = key; lastClaims.clear(); }
+  const o = bakeOptions(lastPrepared, task.level);
+  let claims = lastClaims.get(task.level);
+  if (!claims) { claims = claim(task.mesh, o.size); lastClaims.set(task.level, claims); }
+  return texels(task.mesh, o, claims, task.from, task.step);
+}
+
+/**
+ * Builds a recipe's rock as build() does, to the same bytes, with each level's bake cut into `shares` and handed to
+ * `run`, which gives back each task's answer in the order of the tasks (a pool of workers each calling bakeShare(),
+ * say). A preview has no bake and is built here.
+ */
+export async function buildWith(input: Recipe, options: BuildOptions, run: (tasks: BakeTask[]) => Promise<BakedShare[]>, shares: number): Promise<Rock> {
+  if ((options.quality ?? 'full') !== 'full') return build(input, options);
+  const started = now(), steps: Record<string, number> = {};
+  let lap = started;
+  const mark = (name: string) => { const t = now(); steps[name] = (steps[name] ?? 0) + t - lap; lap = t; };
+  const p = prepare(input, options), { r, detail, kit, which, cave, body, size, min, max, h, coarse, pad, planes } = p;
+  const dense = contour(coarse, [min[0] - pad, min[1] - pad, min[2] - pad], [max[0] + pad, max[1] + pad, max[2] + pad], h);
+  if (!closed({ positions: dense.positions, indices: dense.indices, weld: Uint32Array.from({ length: dense.positions.length / 3 }, (_, i) => i) }).ok) throw new Error('The surface did not close at this setting: change the seed or a spacing a little.');
+  mark('contour');
+  // Every level's mesh first (each is cut from the one above; none waits on a bake), then all the bakes at once.
+  const budget = BUDGET[size], unwrapped: Unwrapped[] = [], tasks: BakeTask[] = [], cuts: number[] = [];
+  let mesh = dense;
+  for (let l = 0; l < 4; l++) {
+    mesh = simplify(mesh, Math.max(12, Math.floor(budget.triangles[l] * 0.95 * (l < 3 ? detail : 1))));
+    mark('simplify');
+    const side = mapSize(size, l), u = unwrap(mesh, side, side >= 512 ? 2 : 1);
+    mark('unwrap');
+    unwrapped.push(u);
+    // (a small map is not worth cutting up)
+    const step = side >= 512 ? Math.max(1, Math.floor(shares)) : 1;
+    cuts.push(step);
+    for (let from = 0; from < step; from++) tasks.push({ recipe: input, options: { piece: options.piece, detail: options.detail }, level: l, mesh: u, from, step });
+  }
+  const answers = await run(tasks);
+  const levels: Level[] = [];
+  let next = 0;
+  for (let l = 0; l < 4; l++) {
+    const o = bakeOptions(p, l), u = unwrapped[l], maps = finish(o.size, o.gutter, claim(u, o.size), answers.slice(next, next + cuts[l]), cuts[l]);
+    next += cuts[l];
+    levels.push({ ...u, triangles: u.indices.length / 3, maps });
+  }
+  mark('bake');
+  const lo: [number, number, number] = [Infinity, Infinity, Infinity], hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < dense.positions.length; i++) { lo[i % 3] = Math.min(lo[i % 3], dense.positions[i]); hi[i % 3] = Math.max(hi[i % 3], dense.positions[i]); }
+  return {
+    id: r.id, kind: r.kind, size, ...((r.surface.clear ?? 0) > 0 ? { clear: r.surface.clear } : {}),
+    pieces: [{ name: kit.length > 1 ? `${r.id}-${which.name}` : r.id, levels, bounds: { min: lo, max: hi }, ...(cave ? { ports: cave.ports } : {}) }],
+    facts: { blocks: body.kept, planes, dense: dense.indices.length / 3, ms: now() - started, steps },
+  };
 }
