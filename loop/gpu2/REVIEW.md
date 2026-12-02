@@ -47,3 +47,16 @@ Branch `loop/gpu1`, local, nothing pushed. Commits 6d29e1f (denser models, compa
 All 255 recipes drawn with the new models, as the gate draws them, against the present baselines: **all within 1.5%** (median 0.15%, most 1.15%, clear ice). `loop/gpu2/sheet/<id>.png` has each pair, baseline left. After the 4096 maps and the caustics change, four drawn again (basalt-kit 0.37%, swim-through 0.29%, drowned-columns under water 0.25%, amphibolite 0.13%) are still well inside; the other 251 were not drawn again and are left to the gate. So **no baseline picture is replaced**. The fingerprints are renewed, since every mesh changed as you asked (`npm run gate -- --update --no-shots` renews fingerprints without touching the pictures).
 
 ## The gate's result
+
+**Full gate on commit 35efab4, the night of 1 to 2 December (7.5 hours): `GATE FAILED (33)`**, 21,355 checks passed. Every build was inside 80 s (the slowest 69 s). What failed, and what was done:
+
+- **Lowest levels out of shape (23 checks)**: volume more than 5% from level 0's on 14 pieces, a triangle without area on 7 cave levels, charts overlapping on 2. Two causes, both from the denser top level, and one of my own making:
+  - The simplifier may put a merged point outside the mesh's box (the point of least cost for a spike is beyond its tip), which is what broke the stalactite's box (2.45% of 2%). My first fix, holding the six farthest points on every level, cost small levels their volume and made the slivers. Now a level is cut as it always was, and only one that would break its box is cut again with its box held (`cut()` in `build.ts`, `hold` in `simplify.ts`).
+  - Cutting a rounded rock to a few dozen triangles shrinks it; against the more exact level 0 that showed as more than 5% on some rocks whatever the simplifier did (lichen-tor 6.2%, quartzite-crag 5.5%). A level more than 4.5% out is now swollen back to within 3.5%, inside the room left under the box allowance (`swell()` in `build.ts`).
+  - The simplifier also refuses a collapse that leaves a sliver of under a hundredth of a square millimetre, which as 32-bit floats can have no area (one was found in limestone-cave/tunnel's level 0).
+  - No budget was changed for any of this. Measured after: stalactite box 0.30%, lichen-tor volume 3.7%, every level of all 384 pieces closed.
+- **File size (9 checks)**: five boulders over 1.2 MB (the most, greenschist, 1,267.5 KB) and four blocks and cliffs over 9 MB (the most, harbour-wall, 10,020 KB). **You set new budgets on 2 December: boulder 1.3 MB, block and cliff 10.5 MB.**
+- **One unit test**: fingerprints recorded inside two tests, updated to the new models' values.
+
+`loop/gpu2/precheck.mjs` builds all 384 pieces on the machine's cores with the gate's own mesh and size measures, in minutes: a look ahead, not the gate. Its last run: no fault but the nine sizes above, which the new budgets cover. It also renews the fingerprints (`--prints`).
+

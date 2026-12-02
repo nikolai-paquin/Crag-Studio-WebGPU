@@ -18,6 +18,67 @@ import { blockAt, createField, createGrain, createMass, maxRecess, maxRound, rea
 import { createRandom } from './random';
 import { BUDGET, kitOf, mapSize, normalise, sizeClass, type Recipe, type SizeClass } from './recipe';
 import { simplify } from './simplify';
+import { hyp } from './kit';
+
+/** A level cut from the mesh above it. A level may not move its box from the fullest level's by more than a
+ * fiftieth of that box's diagonal (the gate's check). One that would (a spike's tip thrown beyond itself, or worn
+ * short, as its triangles ran out) is cut again with its box held: first only kept inside it, then, if that is not
+ * enough, with its farthest points fixed (simplify's `hold`). The line is drawn at three quarters of the allowance,
+ * to leave room for the level it is cut from having moved a little itself. Every other level is cut as it comes. */
+function cut(mesh: Solid, target: number, first: Solid | null): Solid {
+  let out = simplify(mesh, target);
+  if (!first) return out;
+  const span = (m: Solid) => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < m.positions.length; i++) { const a = i % 3, v = m.positions[i]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } return b; };
+  const b0 = span(first), diagonal = hyp(b0[3] - b0[0], b0[4] - b0[1], b0[5] - b0[2]);
+  const moved = (m: Solid) => { const b = span(m); let most = 0; for (let a = 0; a < 6; a++) most = Math.max(most, Math.abs(b[a] - b0[a])); return most; };
+  for (const hold of [1, 2] as const) { if (moved(out) <= 0.015 * diagonal) break; out = simplify(mesh, target, hold); }
+  // (the swelling moves the box outward by as much as it moves the surface: it is given only the room left under the
+  // allowance, with a tenth of the allowance kept back)
+  return swell(out, volumeOf(first), Math.max(0, Math.min(0.006 * diagonal, 0.018 * diagonal - moved(out))));
+}
+
+/** The volume a closed mesh holds, cubic metres. */
+function volumeOf(m: Solid): number {
+  const P = m.positions, T = m.indices;
+  let v = 0;
+  for (let t = 0; t < T.length; t += 3) {
+    const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
+    v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) + P[a + 1] * (P[b + 2] * P[c] - P[b] * P[c + 2]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+  }
+  return v / 6;
+}
+
+/** A level given back the volume it lost. Cutting a rounded solid down to a few dozen triangles shrinks it (every
+ * chord lies inside the curve it replaces), and a level may not hold less than nineteen twentieths of the fullest
+ * level's volume (the gate's check). Where a level is more than four and a half hundredths out, each vertex is moved along
+ * its own outward direction (the sum of its triangles' normals, each weighted by area) by the one distance that
+ * makes up the difference, the volume over the surface's area, twice over since the first move is only nearly
+ * right, and never more than `most` metres in all, so that the level's box hardly moves. */
+function swell(m: Solid, want: number, most: number): Solid {
+  const had = volumeOf(m);
+  if (!(want > 0) || Math.abs(had - want) <= 0.045 * want) return m;
+  // (brought to within three and a half hundredths, not all the way: a level of a few dozen triangles swollen to
+  // the full volume pokes its corners out past the outline it is also held to)
+  const aim = want * (had < want ? 0.965 : 1.035);
+  const P = Float64Array.from(m.positions), T = m.indices, n = P.length / 3;
+  let gone = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    const N = new Float64Array(n * 3);
+    let area = 0;
+    for (let t = 0; t < T.length; t += 3) {
+      const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      area += hyp(x, y, z) / 2;
+      for (const v of [a, b, c]) { N[v] += x; N[v + 1] += y; N[v + 2] += z; }
+    }
+    if (!(area > 0)) break;
+    const d = Math.max(-most - gone, Math.min(most - gone, (aim - volumeOf({ positions: P, indices: T })) / area));
+    for (let v = 0; v < n * 3; v += 3) { const l = hyp(N[v], N[v + 1], N[v + 2]); if (l > 1e-300) { P[v] += (N[v] / l) * d; P[v + 1] += (N[v + 1] / l) * d; P[v + 2] += (N[v + 2] / l) * d; } }
+    gone += d;
+  }
+  return { positions: P, indices: T };
+}
 import { vnoise } from './noise';
 import { createLichen } from './lichen';
 import { createShade, pebbleAt, toSrgb8, type About } from './surface';
@@ -204,13 +265,13 @@ export function build(input: Recipe, options: BuildOptions = {}): Rock {
     levels.push({ ...u, triangles: u.indices.length / 3, colours });
   } else {
     const budget = BUDGET[size];
-    let mesh = whole;
+    let mesh = whole, first = whole;
     for (let l = 0; l < 4; l++) {
       // (never fewer than a dozen triangles, however little detail is asked for: below that a solid cannot close)
       // (the lowest level is not cut with the others: it is a few hundred triangles at most, it is the one whose
       // outline shows against the sky, and at half its count the slate and basalt kits lost a tenth of their box. It
       // is made from the level above, so it never has more triangles than that one.)
-      mesh = simplify(mesh, Math.max(12, Math.floor(budget.triangles[l] * 0.95 * (l < 3 ? detail : 1))));
+      mesh = cut(mesh, Math.max(12, Math.floor(budget.triangles[l] * 0.95 * (l < 3 ? detail : 1))), l ? first : null); if (!l) first = mesh;
       mark('simplify');
       const side = mapSize(size, l), gutter = side >= 512 ? 2 : 1;
       const u = unwrap(mesh, side, gutter);
@@ -282,9 +343,9 @@ export async function buildWith(input: Recipe, options: BuildOptions, run: (task
   mark('contour');
   // Every level's mesh first (each is cut from the one above; none waits on a bake), then all the bakes at once.
   const budget = BUDGET[size], unwrapped: Unwrapped[] = [], tasks: BakeTask[] = [], cuts: number[] = [];
-  let mesh = dense;
+  let mesh = dense, first = dense;
   for (let l = 0; l < 4; l++) {
-    mesh = simplify(mesh, Math.max(12, Math.floor(budget.triangles[l] * 0.95 * (l < 3 ? detail : 1))));
+    mesh = cut(mesh, Math.max(12, Math.floor(budget.triangles[l] * 0.95 * (l < 3 ? detail : 1))), l ? first : null); if (!l) first = mesh;
     mark('simplify');
     const side = mapSize(size, l), u = unwrap(mesh, side, side >= 512 ? 2 : 1);
     mark('unwrap');

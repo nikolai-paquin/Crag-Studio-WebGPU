@@ -39,8 +39,8 @@ describe('crag plinth', () => {
   }, 240000);
   it('leaves the plain plinth and a plain wall as they were', () => {
     // (recorded by the gate before the crag plinth was added: tests/fingerprints.json)
-    expect(fingerprint(build(read('bedrock-plinth')))).toBe('f38ceb6e75daf418');
+    expect(fingerprint(build(read('bedrock-plinth')))).toBe('6ad14f722bc3191a');
     const wall: Recipe = { ...defaults('masonry'), id: 'm-wall', name: 'wall', seed: 3, form: { ...defaults('masonry').form, shape: 'wall', width: 3, height: 2.4, depth: 0.9, bury: 0.2 } };
-    expect(fingerprint(build(wall))).toBe('5d1e02dd82ff6458');
+    expect(fingerprint(build(wall))).toBe('4f8f405f47205b9b');
   }, 480000);
 });

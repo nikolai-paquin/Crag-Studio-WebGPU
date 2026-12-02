@@ -10,14 +10,19 @@
 // vertices opposite the edge: the "link condition" of T. K. Dey, H. Edelsbrunner, S. Guha and D. V. Nekhayev,
 // "Topology preserving edge contraction", 1999) or would turn a triangle over.
 //
-// The six vertices that reach farthest along each axis are never moved: an edge at one of them collapses on to it,
-// and an edge between two of them is left. So every level has exactly the box of the mesh it was made from, and a
-// spike that sets the box (a stalactite's tip) is not shortened as the triangles run out.
+// Left to itself a collapse's point may lie outside the mesh's box (the point of least cost for a spike is beyond
+// its tip, where its sides would meet) and a spike may as well be worn short. Rounded stones need the first: it is
+// what keeps their volume as the triangles run out. So the box is held only when asked (`hold`, by build.ts for a
+// level that would otherwise move its box too far): at 1 a collapse's point is brought back inside the box; at 2,
+// besides, the six vertices that reach farthest along each axis are never moved (an edge at one of them collapses
+// on to it, an edge between two of them is left), so the result has exactly the box of the mesh it was made from.
 import { hyp } from './kit';
 import type { Solid } from './contour';
 
-/** The mesh with about `target` triangles (never more than it has, never fewer than 4). Closed in, closed out. */
-export function simplify(mesh: Solid, target: number): Solid {
+/** The mesh with about `target` triangles (never more than it has, never fewer than 4). Closed in, closed out.
+ * `hold`: 0 as it comes, 1 never outside its box, 2 its box exactly. */
+export function simplify(mesh: Solid, target: number, hold: 0 | 1 | 2 = 0): Solid {
+  const pin = hold === 2;
   const nv = mesh.positions.length / 3, nt = mesh.indices.length / 3;
   const P = Float64Array.from(mesh.positions), T = Int32Array.from(mesh.indices);
   const alive = new Uint8Array(nt).fill(1), dead = new Uint8Array(nv), version = new Int32Array(nv);
@@ -35,11 +40,12 @@ export function simplify(mesh: Solid, target: number): Solid {
     for (const v of [a, b, c]) for (let i = 0; i < 10; i++) Q[v * 10 + i] += k[i] * l * 0.5;
   }
   // (the farthest vertex each way along each axis; of equals, the first)
-  const pinned = new Uint8Array(nv);
+  const pinned = new Uint8Array(nv), box = [0, 0, 0, 0, 0, 0];
   for (let axis = 0; axis < 3; axis++) {
     let lo = 0, hi = 0;
     for (let v = 1; v < nv; v++) { if (P[v * 3 + axis] < P[lo * 3 + axis]) lo = v; if (P[v * 3 + axis] > P[hi * 3 + axis]) hi = v; }
-    if (nv) pinned[lo] = pinned[hi] = 1;
+    if (nv && pin) pinned[lo] = pinned[hi] = 1;
+    if (nv) { box[axis] = P[lo * 3 + axis]; box[axis + 3] = P[hi * 3 + axis]; }
   }
   const q = new Float64Array(10), best = [0, 0, 0];
   const err = (x: number, y: number, z: number) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
@@ -71,6 +77,11 @@ export function simplify(mesh: Solid, target: number): Solid {
       if (em <= ea && em <= eb) { e = em; best[0] = (ax + bx) / 2; best[1] = (ay + by) / 2; best[2] = (az + bz) / 2; }
       else if (ea <= eb) { e = ea; best[0] = ax; best[1] = ay; best[2] = az; } else { e = eb; best[0] = bx; best[1] = by; best[2] = bz; }
     }
+    // (the point of least cost for a spike lies beyond its tip, where its sides would meet: a point outside the
+    // mesh's box is brought back to the box, so that no level is larger than the mesh it was cut from)
+    let out = false;
+    if (hold) for (let k = 0; k < 3; k++) { if (best[k] < box[k]) { best[k] = box[k]; out = true; } else if (best[k] > box[k + 3]) { best[k] = box[k + 3]; out = true; } }
+    if (out) e = err(best[0], best[1], best[2]);
     // (among collapses that cost nothing, as on a flat face, the shortest edge goes first)
     return Math.max(0, e) + 1e-9 * len2;
   };
@@ -109,7 +120,9 @@ export function simplify(mesh: Solid, target: number): Solid {
       n[pass * 3] = uy * vz - uz * vy; n[pass * 3 + 1] = uz * vx - ux * vz; n[pass * 3 + 2] = ux * vy - uy * vx;
     }
     const l0 = hyp(n[0], n[1], n[2]), l1 = hyp(n[3], n[4], n[5]);
-    return l1 < 1e-12 * (1 + l0) || n[0] * n[3] + n[1] * n[4] + n[2] * n[5] < 0.2 * l0 * l1;
+    // (and a sliver of under a hundredth of a square millimetre counts as vanished: written as 32-bit floats it may
+    // have no area at all, and the mesh is then not a closed solid by check.ts's count)
+    return l1 < 1e-12 * (1 + l0) || l1 < 2e-8 || n[0] * n[3] + n[1] * n[4] + n[2] * n[5] < 0.2 * l0 * l1;
   };
   while (left > Math.max(4, target) && hc.length) {
     const [, a, b, va, vb] = pop();
