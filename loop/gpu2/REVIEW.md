@@ -60,3 +60,9 @@ All 255 recipes drawn with the new models, as the gate draws them, against the p
 
 `loop/gpu2/precheck.mjs` builds all 384 pieces on the machine's cores with the gate's own mesh and size measures, in minutes: a look ahead, not the gate. Its last run: no fault but the nine sizes above, which the new budgets cover. It also renews the fingerprints (`--prints`).
 
+
+**Full gate on commit 3f2afd7, 2 December 09:23 to 17:44: `GATE FAILED (1)`**, 21,387 checks passed. Every mesh, size, fingerprint and browser check passed, with the budgets of 2 December.
+
+- **What failed:** `crag-plinth: full build time`, 82,984 ms of 80,000 (the lesser of its two builds).
+- **Why, as far as I can tell: the machine, not the code.** The same piece built in 59,070 ms in the gate the night before. Built twice by itself straight after this gate, on the same code, it took 50,508 ms and 63,387 ms; all but a second of each is the bake, and the simplifier, which is what changed between the two gates, takes 0.2 s. Across all pieces this gate's builds were 9% slower than the night before's (8,649 s against 7,918 s in all), in working hours with other tools' work on the machine.
+- The budget was not touched. The gate is run again, whole; its result follows.
