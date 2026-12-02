@@ -9,6 +9,10 @@
 // A collapse is refused if it would stop the mesh being a closed surface (the two ends must share exactly the two
 // vertices opposite the edge: the "link condition" of T. K. Dey, H. Edelsbrunner, S. Guha and D. V. Nekhayev,
 // "Topology preserving edge contraction", 1999) or would turn a triangle over.
+//
+// The six vertices that reach farthest along each axis are never moved: an edge at one of them collapses on to it,
+// and an edge between two of them is left. So every level has exactly the box of the mesh it was made from, and a
+// spike that sets the box (a stalactite's tip) is not shortened as the triangles run out.
 import { hyp } from './kit';
 import type { Solid } from './contour';
 
@@ -30,6 +34,13 @@ export function simplify(mesh: Solid, target: number): Solid {
     const d = -(x * P[a * 3] + y * P[a * 3 + 1] + z * P[a * 3 + 2]), k = [x * x, x * y, x * z, x * d, y * y, y * z, y * d, z * z, z * d, d * d];
     for (const v of [a, b, c]) for (let i = 0; i < 10; i++) Q[v * 10 + i] += k[i] * l * 0.5;
   }
+  // (the farthest vertex each way along each axis; of equals, the first)
+  const pinned = new Uint8Array(nv);
+  for (let axis = 0; axis < 3; axis++) {
+    let lo = 0, hi = 0;
+    for (let v = 1; v < nv; v++) { if (P[v * 3 + axis] < P[lo * 3 + axis]) lo = v; if (P[v * 3 + axis] > P[hi * 3 + axis]) hi = v; }
+    if (nv) pinned[lo] = pinned[hi] = 1;
+  }
   const q = new Float64Array(10), best = [0, 0, 0];
   const err = (x: number, y: number, z: number) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
   /** The cost of collapsing a-b and (in `best`) where to. */
@@ -37,6 +48,13 @@ export function simplify(mesh: Solid, target: number): Solid {
     for (let i = 0; i < 10; i++) q[i] = Q[a * 10 + i] + Q[b * 10 + i];
     const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], bx = P[b * 3], by = P[b * 3 + 1], bz = P[b * 3 + 2];
     const len2 = (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2;
+    // (an edge at a pinned vertex collapses on to it, at what that costs, so that it waits its proper turn; an edge
+    // between two pinned vertices is never collapsed)
+    if (pinned[a] || pinned[b]) {
+      if (pinned[a] && pinned[b]) return Infinity;
+      const k = pinned[a] ? a : b; best[0] = P[k * 3]; best[1] = P[k * 3 + 1]; best[2] = P[k * 3 + 2];
+      return Math.max(0, err(best[0], best[1], best[2])) + 1e-9 * len2;
+    }
     const c00 = q[4] * q[7] - q[5] * q[5], c01 = q[2] * q[5] - q[1] * q[7], c02 = q[1] * q[5] - q[2] * q[4];
     const det = q[0] * c00 + q[1] * c01 + q[2] * c02, size = Math.abs(q[0]) + Math.abs(q[4]) + Math.abs(q[7]);
     let e = Infinity;
@@ -96,7 +114,7 @@ export function simplify(mesh: Solid, target: number): Solid {
   while (left > Math.max(4, target) && hc.length) {
     const [, a, b, va, vb] = pop();
     if (dead[a] || dead[b] || version[a] !== va || version[b] !== vb) continue;
-    cost(a, b);
+    if (cost(a, b) === Infinity) continue;
     const x = best[0], y = best[1], z = best[2];
     // The two ends may share only the two vertices opposite the edge.
     stamp++;
@@ -114,6 +132,7 @@ export function simplify(mesh: Solid, target: number): Solid {
     if (bad) continue;
     // Collapse b into a.
     P[a * 3] = x; P[a * 3 + 1] = y; P[a * 3 + 2] = z;
+    if (pinned[b]) pinned[a] = 1;
     for (let i = 0; i < 10; i++) Q[a * 10 + i] += Q[b * 10 + i];
     for (const t of tris[b]) {
       if (T[t * 3] === a || T[t * 3 + 1] === a || T[t * 3 + 2] === a) { alive[t] = 0; left--; continue; }

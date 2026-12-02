@@ -70,6 +70,6 @@ describe('masonry', () => {
       expect(fingerprint(a), shape).toBe(fingerprint(build(r, shape === 'gate' ? { piece: 'gate' } : {})));
     }
     // (recorded before the arches were given voussoirs: a piece without an arch must not change by a byte)
-    expect(fingerprint(build(works('wall')))).toBe('11d9e0150fce5610');
+    expect(fingerprint(build(works('wall')))).toBe('5d1e02dd82ff6458');
   }, 960000);
 });
