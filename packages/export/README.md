@@ -25,4 +25,4 @@ npx crag check recipe.json
 
 `export` writes one GLB a piece (and `kit.json` for a kit); `ground` writes a tiling stone ground's maps; `check` builds a recipe and reports it against the budgets.
 
-More in [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/EXPORT.md). MIT.
+More in [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio-WebGPU/blob/main/docs/EXPORT.md). MIT.

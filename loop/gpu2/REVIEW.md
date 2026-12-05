@@ -66,3 +66,9 @@ All 255 recipes drawn with the new models, as the gate draws them, against the p
 - **What failed:** `crag-plinth: full build time`, 82,984 ms of 80,000 (the lesser of its two builds).
 - **Why, as far as I can tell: the machine, not the code.** The same piece built in 59,070 ms in the gate the night before. Built twice by itself straight after this gate, on the same code, it took 50,508 ms and 63,387 ms; all but a second of each is the bake, and the simplifier, which is what changed between the two gates, takes 0.2 s. Across all pieces this gate's builds were 9% slower than the night before's (8,649 s against 7,918 s in all), in working hours with other tools' work on the machine.
 - The budget was not touched. The gate is run again, whole; its result follows.
+
+**Third full gate, on commit 66a956c (the same code), started 17:47 on 2 December: cut off before its end** when the session it ran in closed. It had passed 16,695 checks with none failed (`loop/gpu2/gate-cut-off.txt`). So the last gate to run to its end is the one above: every check passed but one build time, on a busy machine. **There is no `GATE PASSED` yet on the code as it stands.**
+
+## Onto GitHub (5 December)
+
+At your word this becomes a new repository, `nikolai-paquin/Crag-Studio-WebGPU`; the WebGL version stays at `nikolai-paquin/Crag-Studio` (which this folder pushed to until now: `https://github.com/nikolai-paquin/Crag-Studio.git`). The packages' addresses and the README point at the new one, and the README gives the demo's address, `https://nikolai-paquin.github.io/Crag-Studio-WebGPU/`. The demo was built for that address and opened locally as Pages serves it (`node loop/gpu2/pages.mjs`, after `CRAG_BASE=/Crag-Studio-WebGPU/ npm run build -w apps/studio`): the studio draws, held still it says it is ready, the ground page draws, and a browser without WebGPU gets the notice; nothing is asked for from outside the site.

@@ -19,7 +19,7 @@ for (const piece of rock.pieces) for (const level of piece.levels) {
 
 Also here: `stand`, `standLine`, `standMask` and `standCave` (where pieces go on a land), `collide` and `hull` (a piece's collision shape), `buildGround` (a tiling square of stone ground), and `closed`, `flatShare` and `silhouette` (the checks the project's gate uses).
 
-Every piece is a closed solid at every level. Kinds: `boulder`, `cliff`, `outcrop`, `cave`, `dripstone`, `landform`, `masonry`. The recipe format and the rest are in [`docs/RECIPE.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/RECIPE.md) and [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/EXPORT.md).
+Every piece is a closed solid at every level. Kinds: `boulder`, `cliff`, `outcrop`, `cave`, `dripstone`, `landform`, `masonry`. The recipe format and the rest are in [`docs/RECIPE.md`](https://github.com/nikolai-paquin/Crag-Studio-WebGPU/blob/main/docs/RECIPE.md) and [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/EXPORT.md).
 
 To draw the rock use `@crag/three`; to write a GLB use `@crag/export`.
 

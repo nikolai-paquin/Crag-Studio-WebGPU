@@ -27,4 +27,4 @@ It draws with WebGPU only: use three's `WebGPURenderer` (`import * as THREE from
 
 The library honours reduced motion, pauses off screen, caps pixel ratio at 2, makes no network calls, and returns null instead of throwing when WebGPU is missing.
 
-More in [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio/blob/main/docs/EXPORT.md). MIT.
+More in [`docs/EXPORT.md`](https://github.com/nikolai-paquin/Crag-Studio-WebGPU/blob/main/docs/EXPORT.md). MIT.
