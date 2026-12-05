@@ -11,6 +11,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,5 +19,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Screenshots are compared on the maintainers' machines: another machine draws type slightly differently.
-      - run: npm run gate -- --no-shots
+      # A short run, not the gate: the whole gate builds every piece twice on one thread (about eight hours on the
+      # maintainers' machine, more than a run here is allowed) and compares screenshots that another machine draws
+      # slightly differently. Here: the types, the quicker unit tests, the build with its size and file rules, and
+      # every per-recipe check for one stone and one boulder. A change is accepted by `npm run gate` on the
+      # maintainers' machine, which says GATE PASSED with nothing after it.
+      - run: npm run typecheck
+      - run: npx vitest run packages/three/test packages/core/test/recipe.test.ts packages/core/test/mesh.test.ts packages/core/test/grain.test.ts packages/core/test/stand.test.ts packages/core/test/mask.test.ts packages/core/test/dripstone.test.ts packages/core/test/lichen.test.ts
+      - run: npm run gate -- --no-shots --no-units --only pebble,amphibolite

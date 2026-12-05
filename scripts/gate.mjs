@@ -6,6 +6,8 @@
 //   --no-shots                       skip the browser checks (screenshots, the studio, the browser's own build)
 //   --only a,b                       per-recipe checks for these ids only (the last line then says "partial")
 //   --update                         accept the present screenshots and fingerprints as the baselines
+//   --no-units                       skip the unit tests (the last line then says so): for the short run on GitHub,
+//                                    whose machines take hours over them; never for accepting a change
 //
 // The budgets below are the owner's (PLAN.md section 5, CLAUDE.md). They are not to be changed here without the
 // owner's say.
@@ -20,7 +22,7 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const value = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const only = value('--only')?.split(',').filter(Boolean) ?? null;
-const update = flag('--update'), shots = !flag('--no-shots');
+const update = flag('--update'), shots = !flag('--no-shots'), units = !flag('--no-units');
 
 const MB = 1024 * 1024;
 const BUDGET = {
@@ -55,9 +57,11 @@ const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 {
   const types = run('npm', ['run', 'typecheck', '--silent']);
   check(types.status === 0, 'types', types.status === 0 ? '' : (types.stdout + types.stderr).trim().split('\n').slice(0, 6).join(' | '));
-  const unit = run('npx', ['vitest', 'run', '--reporter=dot']);
-  const line = (unit.stdout + unit.stderr).split('\n').find((l) => /Tests\s/.test(l))?.trim() ?? '';
-  check(unit.status === 0, 'unit tests', line.replace(/\s+/g, ' '));
+  if (units) {
+    const unit = run('npx', ['vitest', 'run', '--reporter=dot']);
+    const line = (unit.stdout + unit.stderr).split('\n').find((l) => /Tests\s/.test(l))?.trim() ?? '';
+    check(unit.status === 0, 'unit tests', line.replace(/\s+/g, ' '));
+  } else console.log('skip  unit tests  (--no-units)');
 }
 
 // 2. The build, and the size of what a page would load (without three.js).
@@ -305,6 +309,6 @@ if (shots && chosen.length) {
   server.kill();
 }
 
-const partial = only ? ` (partial: ${chosen.length} of ${recipes.length})` : !shots ? ' (without the browser checks)' : '';
-console.log(failed ? `GATE FAILED (${failed})` : `GATE PASSED${partial}`);
+const partial = [only ? `partial: ${chosen.length} of ${recipes.length}` : '', !shots && !only ? 'without the browser checks' : '', !units ? 'without the unit tests' : ''].filter(Boolean).join(', ');
+console.log(failed ? `GATE FAILED (${failed})` : `GATE PASSED${partial ? ` (${partial})` : ''}`);
 process.exit(failed ? 1 : 0);

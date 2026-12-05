@@ -20,7 +20,7 @@ An open-source WebGPU generator for rock (boulders, cliff faces, outcrops, cave 
 
 - `npm run dev` — the studio at http://localhost:5211
 - `npm run gate` — every check. A change is done only when this prints `GATE PASSED`.
-- `npm run gate -- --no-shots` skips the browser checks; `--only a,b` limits the per-recipe work to those ids (the last line then says `partial`); `--update` accepts the present screenshots and fingerprints as baselines, only when the look or the output was meant to change.
+- `npm run gate -- --no-shots` skips the browser checks; `--only a,b` limits the per-recipe work to those ids (the last line then says `partial`); `--update` accepts the present screenshots and fingerprints as baselines, only when the look or the output was meant to change. `--no-units` skips the unit tests and says so in the last line: it is for the short run on GitHub (`.github/workflows/ci.yml`: types, the quicker unit tests, and every per-recipe check for one stone and one boulder), never for accepting a change.
 - `npm run crag -- export rocks/<kind>/<id>/recipe.json -o out/` — the GLB (after `npm run build`).
 
 ## Rules
