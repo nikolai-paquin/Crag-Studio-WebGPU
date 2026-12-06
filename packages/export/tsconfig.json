@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"], "paths": { "@crag/core": ["../core/src/index.ts"] } },
+  "compilerOptions": { "types": ["node"], "paths": { "@crag/core": ["../core/src/index.ts"], "@crag/export": ["./src/index.ts"] } },
   "include": ["src", "test"]
 }
